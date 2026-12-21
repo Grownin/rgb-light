@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RGB Light</title>
+  <link rel="icon" type="image/svg+xml" href="rgb-light.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+  <script src="sync.js" defer></script>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+  <main>
+    <header>
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <h1>RGB Light</h1>
+      </div>
+      <span id="link" class="pill" data-state="off"><span class="dot"></span><span id="link-text">Not connected</span></span>
+    </header>
+
+    <section id="pc-sync" class="card" aria-labelledby="sync-heading" hidden>
+      <div class="row">
+        <h2 id="sync-heading">Синхронизация с ПК</h2>
+        <span id="sync-device" class="hint"></span>
+      </div>
+      <div class="sync-preview">
+        <div id="sync-swatch" aria-hidden="true"></div>
+        <canvas id="sync-graph" width="680" height="172" hidden></canvas>
+        <span id="sync-scene-name" hidden></span>
+      </div>
+      <div class="hint" id="sync-stats" hidden></div>
+      <div class="row">
+        <label for="sync-monitor">Экран для кино</label>
+        <select id="sync-monitor"></select>
+      </div>
+      <div class="sync-test">
+        <button data-op="cinema" type="button">Кино</button>
+        <button data-op="music" type="button">Музыка</button>
+        <button data-op="classic" type="button">Classic</button>
+      </div>
+      <p class="hint">Музыка использует звук ПК и 12 цветовых зон. Classic сохраняет три зоны RGB.</p>
+      <div class="slider">
+        <label for="sync-level">Максимальная яркость <output id="sync-value">2%</output></label>
+        <input id="sync-level" type="range" min="1" max="3" value="2">
+      </div>
+      <button data-op="next" type="button" hidden>Следующая сцена</button>
+      <details id="sync-settings">
+        <summary>Настройки музыки</summary>
+        <div class="stack">
+          <label class="row">Пилот · A/B<select id="sync-pilot"></select></label>
+          <p class="hint" id="sync-match">A — живой звук. Для B выберите играющий трек.</p>
+          <label class="row">Мигание в такт<select id="sync-blink"></select></label>
+          <div class="slider">
+            <label for="sync-red">Красный на пиках <output id="sync-red-value"></output></label>
+            <input id="sync-red" type="range" min="0" max="100">
+          </div>
+          <p class="hint" id="sync-blink-hint"></p>
+          <label class="row">Режим<select id="sync-mode"></select></label>
+          <label class="row">Сцена<select id="sync-scene"></select></label>
+          <label class="row">Жанр<select id="sync-genre"></select></label>
+          <label class="row">Палитра<select id="sync-palette"></select></label>
+          <label class="row">Оттенок<select id="sync-hue"></select></label>
+          <div class="slider">
+            <label for="sync-sensitivity">Чувствительность <output id="sync-sensitivity-value"></output></label>
+            <input id="sync-sensitivity" type="range" min="0" max="100">
+          </div>
+          <div class="slider">
+            <label for="sync-diversity">Разнообразие <output id="sync-diversity-value"></output></label>
+            <input id="sync-diversity" type="range" min="0" max="100">
+          </div>
+          <div class="row hint"><span>Стабильно</span><span>Хаотично</span></div>
+          <div class="slider">
+            <label for="sync-speed">Скорость смены сцен <output id="sync-speed-value"></output></label>
+            <input id="sync-speed" type="range" min="0" max="100">
+          </div>
+          <div class="slider">
+            <label for="sync-saturation">Насыщенность <output id="sync-saturation-value"></output></label>
+            <input id="sync-saturation" type="range" min="0" max="100">
+          </div>
+          <div class="slider">
+            <label for="sync-offset">Компенсация <output id="sync-offset-value"></output></label>
+            <input id="sync-offset" type="range" min="-240" max="480" step="40">
+          </div>
+          <p class="hint">Минус сдвигает движение и прогноз в режимах с гашением. Плюс задерживает свет.</p>
+          <label class="row">График и задержка<input type="checkbox" id="sync-debug"></label>
+          <label class="row">Мои пресеты<select id="sync-presets"></select></label>
+          <div class="sync-pair">
+            <input id="sync-name" maxlength="36" placeholder="Название" aria-label="Название пресета">
+            <button id="sync-save" type="button">Сохранить</button>
+          </div>
+        </div>
+      </details>
+      <div class="sync-test">
+        <button data-op="connect" type="button">Связь</button>
+        <button data-op="red" type="button">Красный</button>
+        <button data-op="green" type="button">Зелёный</button>
+      </div>
+      <div class="sync-pair">
+        <button data-op="stop" type="button" title="Оставить последний цвет">Стоп</button>
+        <button data-op="off" type="button">Выключить</button>
+      </div>
+      <div id="sync-status" class="hint" role="status"></div>
+      <div id="sync-err" role="alert"></div>
+    </section>
+
+    <section class="card" aria-labelledby="lights-heading">
+      <div class="row">
+        <h2 id="lights-heading">Lights</h2>
+        <div class="actions">
+          <button id="disconnect" class="ghost" type="button" hidden>Disconnect</button>
+          <button id="scan" class="ghost" type="button">Scan</button>
+        </div>
+      </div>
+      <ul id="devices"></ul>
+    </section>
+
+    <div id="controls" inert>
+      <section class="hero card">
+        <div id="orb" class="orb">
+          <input id="color" type="color" value="#ff0000" aria-label="Pick a color">
+        </div>
+        <div class="segmented" role="group" aria-label="Power">
+          <button id="on" type="button">On</button>
+          <button id="off" type="button">Off</button>
+        </div>
+      </section>
+
+      <nav class="tabs" role="tablist" aria-label="Modes">
+        <button role="tab" id="tab-color" aria-controls="panel-color" aria-selected="true">Color</button>
+        <button role="tab" id="tab-diy" aria-controls="panel-diy" aria-selected="false">DIY</button>
+        <button role="tab" id="tab-scenes" aria-controls="panel-scenes" aria-selected="false">Scenes</button>
+        <button role="tab" id="tab-music" aria-controls="panel-music" aria-selected="false">Music</button>
+        <button role="tab" id="tab-timers" aria-controls="panel-timers" aria-selected="false">Timers</button>
+        <button role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false">Setup</button>
+      </nav>
+
+      <section id="panel-color" class="card panel" role="tabpanel" aria-labelledby="tab-color">
+        <div class="palette" id="palette"></div>
+        <div class="effects">
+          <h3>Effect</h3>
+          <div id="color-effects" class="chips" role="radiogroup" aria-label="Color effect"></div>
+          <p class="hint">Dimmed effects are predicted from the firmware, not captured yet.</p>
+        </div>
+        <div class="effects">
+          <h3>Moods</h3>
+          <div class="presets" id="moods"></div>
+        </div>
+        <div id="flicker-controls" class="stack" hidden>
+          <p class="hint">Flicker gives each LED one of these colors and its own breathing speed.</p>
+          <div class="scene-colors">
+            <div id="flicker-colors" class="wells"></div>
+            <div class="row">
+              <button id="flicker-remove" class="ghost" type="button" aria-label="Remove last color">−</button>
+              <button id="flicker-add" class="ghost" type="button" aria-label="Add a color">+</button>
+            </div>
+          </div>
+          <div class="presets" id="flicker-presets"></div>
+          <div class="slider">
+            <label for="flicker-speed">Speed <output id="flicker-speed-value">30%</output></label>
+            <input id="flicker-speed" type="range" min="5" max="90" value="30">
+          </div>
+          <div class="row">
+            <span></span>
+            <button id="flicker-play" class="primary" type="button">Flicker</button>
+          </div>
+        </div>
+        <div id="effect-controls" class="stack" hidden>
+          <div class="row">
+            <label class="inline">Background <input id="effect-second" class="mini-color" type="color" value="#000000"></label>
+            <label class="inline toggle-row">Reverse <span class="switch"><input id="effect-reverse" type="checkbox"><span></span></span></label>
+          </div>
+          <div class="slider">
+            <label for="effect-speed">Speed <output id="effect-speed-value">80%</output></label>
+            <input id="effect-speed" type="range" min="0" max="100" value="80">
+          </div>
+        </div>
+        <div class="slider">
+          <label for="brightness">Brightness <output id="brightness-value">100%</output></label>
+          <input id="brightness" type="range" min="1" max="100" value="100">
+        </div>
+      </section>
+
+      <section id="panel-diy" class="card panel" role="tabpanel" aria-labelledby="tab-diy" hidden>
+        <div class="row">
+          <div>
+            <h3>Paint LEDs</h3>
+            <p class="hint">Pick a paint color below, or keys 1–6.</p>
+          </div>
+          <label class="switch"><input id="diy-mode" type="checkbox"><span></span><span class="sr">DIY mode</span></label>
+        </div>
+        <div id="diy-leave" class="leave" hidden>
+          <p>Leave DIY mode?</p>
+          <div class="row">
+            <button id="diy-keep" type="button">Keep drawing</button>
+            <button id="diy-restore" type="button">Restore previous</button>
+            <button id="diy-stay" class="ghost" type="button">Cancel</button>
+          </div>
+        </div>
+        <div id="diy-tools" class="stack" inert>
+          <div class="paint-slots" id="paint-slots" role="radiogroup" aria-label="Paint color"></div>
+          <input id="slot-color" class="sr" type="color" tabindex="-1" aria-hidden="true">
+          <div class="slider">
+            <label for="diy-brightness">Brightness <output id="diy-brightness-value">50%</output></label>
+            <input id="diy-brightness" type="range" min="0" max="100" value="50">
+          </div>
+          <div class="row">
+            <button id="fill" class="primary" type="button">Fill strip</button>
+            <label class="inline toggle-row">Mirror sides <span class="switch"><input id="mirror" type="checkbox"><span></span></span></label>
+          </div>
+          <div class="row">
+            <label class="inline">Gradient to <input id="gradient-to" class="mini-color" type="color" value="#30b0ff"></label>
+            <button id="gradient" type="button">Apply gradient</button>
+          </div>
+          <p id="diy-progress" class="hint" aria-live="polite"></p>
+          <div id="strip" aria-label="LED strip"></div>
+          <details class="more">
+            <summary>Strip layout</summary>
+            <div class="row layout">
+              <label for="leds" class="inline">LEDs <input id="leds" type="number" min="1" max="400" value="180"></label>
+              <label for="split" class="inline">Controller at LED <input id="split" type="number" min="0" max="399" value="89"></label>
+            </div>
+          </details>
+          <details class="more">
+            <summary>Saved designs</summary>
+            <div class="stack">
+              <div class="row">
+                <input id="design-name" class="text" type="text" placeholder="Name this design" maxlength="40">
+                <button id="design-save" type="button">Save</button>
+              </div>
+              <ul id="designs"></ul>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="panel-scenes" class="card panel" role="tabpanel" aria-labelledby="tab-scenes" hidden>
+        <div>
+          <h3>Scene</h3>
+          <p class="hint">Pick up to seven colors and an effect, then play.</p>
+        </div>
+        <div class="scene-colors">
+          <div id="scene-colors" class="wells"></div>
+          <div class="row">
+            <button id="scene-remove" class="ghost" type="button" aria-label="Remove last color">−</button>
+            <button id="scene-add" class="ghost" type="button" aria-label="Add a color">+</button>
+          </div>
+        </div>
+        <div class="presets" id="scene-presets"></div>
+        <div class="effects">
+          <h3>Effect</h3>
+          <div id="scene-effects" class="chips" role="radiogroup" aria-label="Scene effect"></div>
+        </div>
+        <div class="slider">
+          <label for="scene-speed">Speed <output id="scene-speed-value">50%</output></label>
+          <input id="scene-speed" type="range" min="0" max="100" value="50">
+        </div>
+        <div class="slider">
+          <label for="scene-brightness">Brightness <output id="scene-brightness-value">100%</output></label>
+          <input id="scene-brightness" type="range" min="1" max="100" value="100">
+        </div>
+        <div class="row">
+          <label class="inline toggle-row">Reverse <span class="switch"><input id="scene-reverse" type="checkbox"><span></span></span></label>
+          <button id="scene-play" class="primary" type="button">Play</button>
+        </div>
+      </section>
+
+      <section id="panel-music" class="card panel" role="tabpanel" aria-labelledby="tab-music" hidden>
+        <div class="row">
+          <div>
+            <h3>Music</h3>
+            <p class="hint">Turning music off returns to what was showing before.</p>
+          </div>
+          <label class="switch"><input id="music-on" type="checkbox"><span></span><span class="sr">Music mode</span></label>
+        </div>
+        <div class="chips" role="radiogroup" aria-label="Listen with">
+          <button id="source-here" type="button" role="radio" aria-checked="true">This computer's microphone</button>
+          <button id="source-light" type="button" role="radio" aria-checked="false">The light's microphone</button>
+        </div>
+        <div id="here-controls" class="stack">
+          <div class="slider">
+            <label for="sensitivity">Sensitivity <output id="sensitivity-value">50%</output></label>
+            <input id="sensitivity" type="range" min="1" max="100" value="50">
+          </div>
+          <div class="meter" aria-hidden="true"><span id="music-meter"></span></div>
+        </div>
+        <div class="effects">
+          <h3>Effect</h3>
+          <div id="music-effects" class="chips" role="radiogroup" aria-label="Music effect"></div>
+        </div>
+      </section>
+
+      <section id="panel-timers" class="card panel" role="tabpanel" aria-labelledby="tab-timers" hidden>
+        <div>
+          <h3>Timers</h3>
+          <p class="hint">Stored on the light, which runs them without the app. Saving also sets the light's clock.</p>
+        </div>
+        <fieldset class="timer" id="timer-on">
+          <div class="row">
+            <label class="inline toggle-row">Turn on <span class="switch"><input class="timer-enabled" type="checkbox"><span></span></span></label>
+            <input class="timer-time" type="time" value="19:00" aria-label="Turn on at">
+          </div>
+          <div class="chips timer-days" aria-label="Turn on days"></div>
+        </fieldset>
+        <fieldset class="timer" id="timer-off">
+          <div class="row">
+            <label class="inline toggle-row">Turn off <span class="switch"><input class="timer-enabled" type="checkbox"><span></span></span></label>
+            <input class="timer-time" type="time" value="23:00" aria-label="Turn off at">
+          </div>
+          <div class="chips timer-days" aria-label="Turn off days"></div>
+        </fieldset>
+        <p class="hint">No days selected runs once, at the next occurrence.</p>
+        <div class="row">
+          <span></span>
+          <button id="timers-save" class="primary" type="button">Save to light</button>
+        </div>
+      </section>
+
+      <section id="panel-setup" class="card panel" role="tabpanel" aria-labelledby="tab-setup" hidden>
+        <div>
+          <h3>Device</h3>
+          <dl id="device-info" class="facts">
+            <dt>Model</dt><dd id="info-model">–</dd>
+            <dt>Firmware</dt><dd id="info-firmware">–</dd>
+          </dl>
+        </div>
+        <div>
+          <h3>White balance</h3>
+          <p class="hint">Scales each channel before sending. Show white, then lower the strongest channels until the strip looks white.</p>
+        </div>
+        <div class="slider channel" data-ch="r">
+          <label for="wb-r">Red <output id="wb-r-value"></output></label>
+          <input id="wb-r" type="range" min="0" max="100">
+        </div>
+        <div class="slider channel" data-ch="g">
+          <label for="wb-g">Green <output id="wb-g-value"></output></label>
+          <input id="wb-g" type="range" min="0" max="100">
+        </div>
+        <div class="slider channel" data-ch="b">
+          <label for="wb-b">Blue <output id="wb-b-value"></output></label>
+          <input id="wb-b" type="range" min="0" max="100">
+        </div>
+        <div>
+          <h3>Surface</h3>
+          <p class="hint">For light bouncing off a wall: shift away from the wall's color.</p>
+        </div>
+        <div class="slider channel" data-ch="temp">
+          <label for="wb-temp">Temperature <output id="wb-temp-value"></output></label>
+          <input id="wb-temp" type="range" min="-50" max="50">
+        </div>
+        <div class="slider channel" data-ch="tint">
+          <label for="wb-tint">Tint <output id="wb-tint-value"></output></label>
+          <input id="wb-tint" type="range" min="-50" max="50">
+        </div>
+        <div class="row">
+          <button id="wb-reset" type="button">Reset</button>
+          <button id="wb-white" class="primary" type="button">Show white</button>
+        </div>
+      </section>
+    </div>
+
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

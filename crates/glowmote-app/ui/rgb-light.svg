@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x2=".25" y2="1">
+      <stop stop-color="#292842"/><stop offset="1" stop-color="#10101f"/>
+    </linearGradient>
+    <linearGradient id="left" x1=".7" y1="0" x2=".1" y2="1">
+      <stop stop-color="#ff6382"/><stop offset=".55" stop-color="#e457ff"/><stop offset="1" stop-color="#7957ff"/>
+    </linearGradient>
+    <linearGradient id="base" x1="0" x2="1" y2="0">
+      <stop stop-color="#7957ff"/><stop offset=".5" stop-color="#36adff"/><stop offset="1" stop-color="#23efd1"/>
+    </linearGradient>
+    <linearGradient id="right" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#ffba57"/><stop offset=".45" stop-color="#cfef68"/><stop offset="1" stop-color="#23efd1"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="122" height="122" rx="31" fill="url(#bg)" stroke="#42415c" stroke-width="2"/>
+  <g stroke-width="13" fill="none" stroke-linecap="round">
+    <path stroke="url(#left)" d="M46 30A40 40 0 0 0 29.36 84.64"/>
+    <path stroke="url(#right)" d="M82 30A40 40 0 0 1 98.64 84.64"/>
+    <path stroke="url(#base)" d="M29.36 84.64A40 40 0 0 0 98.64 84.64"/>
+    <path stroke="#fff" d="M64 22V62"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+/target
+/crates/glowmote-app/gen/schemas
+/research/
+/.claude/worktrees/
+
+__pycache__/
+*.pyc
+.venv/
