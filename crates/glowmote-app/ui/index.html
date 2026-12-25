@@ -1,57 +1,166 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RGB Light</title>
-  <link rel="icon" type="image/svg+xml" href="rgb-light.svg">
-  <link rel="stylesheet" href="style.css">
-  <script src="main.js" defer></script>
-  <script src="sync.js" defer></script>
+  <title>RGB Light · terminal panel</title>
+  <link rel="icon" type="image/svg+xml" href="/rgb-light.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/main.js" defer></script>
+  <script src="/sync.js" defer></script>
+  <script src="/terminal-shell.js" defer></script>
+  <script src="/timeline.js" defer></script>
+  <script src="/presets.js" defer></script>
+  <script src="/ab-lab.js" defer></script>
+  <script src="/instrument-lab.js" defer></script>
+  <script src="/effect-preview.js" defer></script>
 </head>
-<body>
+<body class="terminal-ui">
   <div class="glow" aria-hidden="true"></div>
-  <main>
-    <header>
-      <div class="brand">
-        <span class="logo" aria-hidden="true"></span>
-        <h1>RGB Light</h1>
+  <main class="terminal-shell">
+    <div class="terminal-top">
+      <header class="terminal-header">
+        <div class="terminal-name"><h1>[ RGB LIGHT ]</h1><span>0.2.24 BETA</span></div>
+        <span id="link" class="pill" data-state="off"><span class="dot"></span><span id="link-text">Not connected</span></span>
+      </header>
+      <nav class="terminal-nav" aria-label="Разделы RGB Light" data-more-open="false">
+        <button type="button" id="terminal-tab-music" data-terminal-tab="music" aria-controls="terminal-page-music" aria-pressed="true"><span aria-hidden="true">PLAY</span><strong>Музыка</strong></button>
+        <button type="button" id="terminal-tab-effects" data-terminal-tab="effects" aria-controls="terminal-page-effects" aria-pressed="false"><span aria-hidden="true">SETTINGS</span><strong>Настройки</strong></button>
+        <button id="terminal-more-toggle" type="button" aria-expanded="false" aria-controls="terminal-more-panel" aria-label="Дополнительные разделы"><span aria-hidden="true">MORE</span><strong>Ещё ▾</strong></button>
+        <div id="terminal-more-panel" class="terminal-more-panel" role="group" aria-label="Дополнительные разделы" hidden>
+          <button type="button" id="terminal-tab-room" data-terminal-extra="true" data-terminal-tab="room" aria-controls="terminal-page-room" aria-pressed="false"><span aria-hidden="true">MAP</span><strong>Комната</strong></button>
+          <button type="button" id="terminal-tab-timeline" data-terminal-extra="true" data-terminal-tab="timeline" aria-controls="terminal-page-timeline" aria-pressed="false"><span aria-hidden="true">TIME</span><strong>Таймлайн</strong></button>
+          <button type="button" id="terminal-tab-diagnostics" data-terminal-extra="true" data-terminal-tab="diagnostics" aria-controls="terminal-page-diagnostics" aria-pressed="false"><span aria-hidden="true">LOG</span><strong>Диагностика</strong></button>
+          <button type="button" id="terminal-tab-calibration" data-terminal-extra="true" data-terminal-tab="calibration" aria-controls="terminal-page-calibration" aria-pressed="false"><span aria-hidden="true">CAL</span><strong>Тесты</strong></button>
+          <button type="button" id="terminal-tab-ab" data-terminal-extra="true" data-terminal-tab="ab" aria-controls="terminal-page-ab" aria-pressed="false"><span aria-hidden="true">COMPARE</span><strong>A/B</strong></button>
+          <button type="button" id="terminal-tab-cinema" data-terminal-extra="true" data-terminal-tab="cinema" aria-controls="terminal-page-cinema" aria-pressed="false"><span aria-hidden="true">SCREEN</span><strong>Кино</strong></button>
+          <button type="button" id="terminal-tab-native" data-terminal-extra="true" data-terminal-tab="native" aria-controls="terminal-page-native" aria-pressed="false"><span aria-hidden="true">NATIVE</span><strong>Ручное</strong></button>
+        </div>
+      </nav>
+    </div>
+    <section id="pc-sync" class="card terminal-workspace" aria-labelledby="sync-heading" hidden>
+      <div class="terminal-transport">
+        <div class="terminal-miniline">
+          <h2 id="sync-heading">УПРАВЛЕНИЕ / TRANSPORT</h2>
+          <span class="terminal-mode" id="sync-now-mode">IDLE / Ожидание</span>
+        </div>
+        <div class="terminal-transport-buttons">
+          <button data-op="music" type="button" class="terminal-play">Пуск · Музыка</button>
+          <button data-op="stop" type="button" title="Оставить последний цвет">Стоп</button>
+          <button data-op="connect" type="button">Подключить</button>
+          <button data-op="off" type="button" class="terminal-off">Выкл.</button>
+        </div>
+        <div class="terminal-statusline"><div id="sync-status" class="hint" role="status"></div><span id="sync-device" class="hint"></span></div>
+        <div id="sync-err" role="alert"></div>
       </div>
-      <span id="link" class="pill" data-state="off"><span class="dot"></span><span id="link-text">Not connected</span></span>
-    </header>
-
-    <section id="pc-sync" class="card" aria-labelledby="sync-heading" hidden>
-      <div class="row">
-        <h2 id="sync-heading">Синхронизация с ПК</h2>
-        <span id="sync-device" class="hint"></span>
-      </div>
+    <div id="terminal-page-music" class="terminal-page terminal-page-music" data-terminal-page="music" role="region" aria-labelledby="terminal-tab-music">
+      <article class="terminal-frame-card terminal-track">
+        <div class="terminal-track-main">
+          <span class="terminal-eyebrow">СЕЙЧАС ИГРАЕТ</span>
+          <h3 id="sync-now-playing">Ожидаю трек</h3>
+        </div>
+        <div class="terminal-track-time">
+          <span class="terminal-eyebrow">ПОЗИЦИЯ</span>
+          <output id="sync-now-time">—:—</output>
+        </div>
+        <p class="hint terminal-track-map"><span id="sync-now-map">Карта C не подтверждена</span><span id="sync-now-latency">ACK —</span></p>
+      </article>
+      <div class="terminal-frame-card terminal-strip">
       <div class="sync-preview">
-        <div id="sync-swatch" aria-hidden="true"></div>
-        <canvas id="sync-graph" width="680" height="172" hidden></canvas>
-        <span id="sync-scene-name" hidden></span>
+        <div class="sync-strip-block">
+          <div class="row"><strong id="sync-swatch-title">Последний кадр · ACK</strong><span id="sync-scene-name" hidden></span></div>
+          <div class="sync-preview-bar" id="sync-swatch" role="img" aria-labelledby="sync-swatch-title" aria-describedby="sync-swatch-note"></div>
+          <p class="hint" id="sync-swatch-note">Покадровых данных пока нет.</p>
+        </div>
+        <div class="sync-strip-block" id="sync-composition-row">
+          <strong id="sync-composition-title">Расчётный кадр · PLAN</strong>
+          <div class="sync-preview-bar" id="sync-composition-swatch" role="img" aria-labelledby="sync-composition-title" aria-describedby="sync-composition-note"></div>
+          <p class="hint" id="sync-composition-note">Расчётного рисунка пока нет.</p>
+        </div>
+        <div class="hint sync-strip-axis" id="sync-strip-axis"><span>1 · начало ленты</span><span>200 · конец</span></div>
       </div>
-      <div class="hint" id="sync-stats" hidden></div>
-      <div class="row">
-        <label for="sync-monitor">Экран для кино</label>
-        <select id="sync-monitor"></select>
       </div>
-      <div class="sync-test">
-        <button data-op="cinema" type="button">Кино</button>
-        <button data-op="music" type="button">Музыка</button>
-        <button data-op="classic" type="button">Classic</button>
-      </div>
-      <p class="hint">Музыка использует звук ПК и 12 цветовых зон. Classic сохраняет три зоны RGB.</p>
+      <div class="terminal-frame-card terminal-music-sliders">
       <div class="slider">
-        <label for="sync-level">Максимальная яркость <output id="sync-value">2%</output></label>
-        <input id="sync-level" type="range" min="1" max="3" value="2">
+        <label for="sync-level">Яркость <output id="sync-value">3%</output></label>
+        <input id="sync-level" type="range" min="1" max="3" value="3">
       </div>
-      <button data-op="next" type="button" hidden>Следующая сцена</button>
-      <details id="sync-settings">
-        <summary>Настройки музыки</summary>
-        <div class="stack">
-          <label class="row">Пилот · A/B<select id="sync-pilot"></select></label>
-          <p class="hint" id="sync-match">A — живой звук. Для B выберите играющий трек.</p>
+      <div class="terminal-smooth-control">
+        <div class="slider">
+          <label for="sync-track-smoothness">Плавность трека <output id="sync-track-smoothness-value">0%</output></label>
+          <input id="sync-track-smoothness" type="range" min="0" max="100" step="5" value="0" disabled>
+        </div>
+        <div class="row"><span class="hint" id="sync-track-smoothness-track">Ожидаю подтверждённый трек.</span><button id="sync-track-smoothness-reset" type="button" disabled>Сброс</button></div>
+      </div>
+      </div>
+      <details class="terminal-music-detail">
+        <summary>Дополнительно · синхронизация, слои, общая плавность</summary>
+        <label class="row terminal-global-smooth">+5% всем трекам <input type="checkbox" id="sync-extra-smoothing" title="Добавляет 5% поверх личной плавности трека; не сохраняет их в карту"></label>
+      <div class="terminal-frame-card terminal-levels">
+        <div class="terminal-miniline"><span class="terminal-eyebrow">STEMS / СЛОИ</span><span class="hint" id="sync-now-stem-source">Признаки карты, не уровень звука</span></div>
+        <div class="terminal-meter-grid" aria-label="Независимые слои карты">
+          <div class="terminal-stem" data-terminal-stem="voice" data-known="false">
+            <div><span class="terminal-stem-id" aria-hidden="true">VOX</span><output id="sync-now-role-voice-value">—</output></div>
+            <meter id="sync-now-role-voice" min="0" max="1" value="0" aria-label="Вокал, уровень по карте C"></meter>
+          </div>
+          <div class="terminal-stem" data-terminal-stem="bass" data-known="false">
+            <div><span class="terminal-stem-id" aria-hidden="true">BASS</span><output id="sync-now-role-bass-value">—</output></div>
+            <meter id="sync-now-role-bass" min="0" max="1" value="0" aria-label="Бас, уровень по карте C"></meter>
+          </div>
+          <div class="terminal-stem" data-terminal-stem="drums" data-known="false">
+            <div><span class="terminal-stem-id" aria-hidden="true">DRUM</span><output id="sync-now-role-drums-value">—</output></div>
+            <meter id="sync-now-role-drums" min="0" max="1" value="0" aria-label="Ударные, уровень по карте C"></meter>
+          </div>
+          <div class="terminal-stem" data-terminal-stem="other" data-known="false">
+            <div><span class="terminal-stem-id" aria-hidden="true">OTHER</span><output id="sync-now-role-other-value">—</output></div>
+            <meter id="sync-now-role-other" min="0" max="1" value="0" aria-label="Остальное, уровень по карте C"></meter>
+          </div>
+        </div>
+      </div>
+
+          <p class="hint" id="sync-match">Ожидаю карту C.</p>
+        <p class="hint" id="sync-track-smoothness-note">0% — исходная резкость 0.0.4. Плавность меняет только дополнительные цветовые переходы; исходные удары, яркость и авторские затухания сохраняются. Значение хранится для конкретной карты C. «+5% всем» — отдельная временная надбавка до 100%, без записи в настройки треков.</p>
+      </details>
+    </div>
+    <div id="terminal-page-effects" class="terminal-page terminal-page-effects" data-terminal-page="effects" role="region" aria-labelledby="terminal-tab-effects" hidden>
+      <div class="terminal-pane-title"><span class="terminal-eyebrow">FX / 02</span><h2>Настройки музыки</h2><span class="terminal-pane-tag">НАСТРОЙКИ</span></div>
+
+      <div id="sync-settings" class="terminal-settings">
+        <div class="terminal-frame-card terminal-effect-layer">
+          <div class="terminal-miniline"><strong>Карта и режим</strong><span class="hint">Изменить после «Стоп»</span></div>
+          <label class="row">Поиск карты C<input id="sync-pilot-filter" type="search" placeholder="Исполнитель или трек"></label>
+          <label class="row">Карта C<select id="sync-pilot"></select></label>
+          <p class="hint">«Авто» берёт карту трека из music CLI. Без подтверждённой позиции новых кадров нет.</p>
           <label class="row">Мигание в такт<select id="sync-blink"></select></label>
+          <div class="terminal-miniline"><strong>Основные эффекты</strong></div>
+          <div class="terminal-quick-grid">
+            <label class="row">Слабая перкуссия <input type="checkbox" id="sync-weak-percussion" checked></label>
+            <label class="row">Зоны комнаты <input type="checkbox" id="sync-room-effects" checked></label>
+            <label class="row" id="sync-color-separation-row">Разделение цветов <input type="checkbox" id="sync-color-separation" checked></label>
+          </div>
+          <label class="row">Эффект по карте C <select id="sync-catalog-effect">
+            <option value="off">Выкл.</option><option value="auto" selected>Авто · по музыкальным подсказкам</option><option value="riff">Отпечаток риффа</option><option value="bar">След предыдущего такта</option><option value="wall">Стена и трещины</option><option value="duet">Два независимых голоса</option><option value="memory">Память тембра</option><option value="scale">Смена масштаба</option><option value="lock">Ритмический замок</option><option value="hinge">Гармонический шарнир</option><option value="reply">Вопрос–ответ</option><option value="strata">Археология слоёв</option>
+          </select></label>
+
+        </div>
+        <details class="terminal-frame-card" id="terminal-preset-details">
+          <summary>Пресеты · сохранить или выбрать набор</summary>
+          <div id="sync-preset-host"></div>
+        </details>
+        <details class="terminal-frame-card terminal-music-effects">
+          <summary>Музыкальные реакции · 6s и удержание</summary>
+          <div class="terminal-quick-grid">
+            <label class="row">Гитара / стерео / вокал · 6s β <input type="checkbox" id="sync-primary-reaction"></label>
+            <label class="row">Басовая волна · 6s β <input type="checkbox" id="sync-bass-wave"></label>
+            <label class="row">Затухание вместо градиента · 6s β <input type="checkbox" id="sync-quiet-fade"></label>
+            <label class="row">Удержание рисунка · β <input type="checkbox" id="sync-spatial-dwell"></label>
+            <label class="row">Паузы, партии и бас · 6s β <input type="checkbox" id="sync-arrangement-6s"></label>
+          </div>
+          <p class="hint">Дополнительные рисунки по готовой карте C и 6s. Изменить после «Стоп».</p>
+        </details>
+        <details class="terminal-frame-card terminal-advanced">
+          <summary>Расширенные настройки света</summary>
+          <div class="stack">
           <div class="slider">
             <label for="sync-red">Красный на пиках <output id="sync-red-value"></output></label>
             <input id="sync-red" type="range" min="0" max="100">
@@ -84,27 +193,232 @@
             <input id="sync-offset" type="range" min="-240" max="480" step="40">
           </div>
           <p class="hint">Минус сдвигает движение и прогноз в режимах с гашением. Плюс задерживает свет.</p>
-          <label class="row">График и задержка<input type="checkbox" id="sync-debug"></label>
+          <details id="sync-legacy-presets" class="terminal-legacy-presets">
+            <summary>Старые локальные пресеты</summary>
           <label class="row">Мои пресеты<select id="sync-presets"></select></label>
           <div class="sync-pair">
             <input id="sync-name" maxlength="36" placeholder="Название" aria-label="Название пресета">
             <button id="sync-save" type="button">Сохранить</button>
           </div>
+          </details>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div id="terminal-page-timeline" class="terminal-page terminal-page-timeline" data-terminal-page="timeline" role="region" aria-labelledby="terminal-tab-timeline" hidden>
+      <div class="terminal-pane-title"><span class="terminal-eyebrow">TIME / 03</span><h2>Таймлайн</h2><span class="terminal-pane-tag">КАРТА / ACK</span></div>
+
+      <div id="sync-timeline-host"></div>
+      <details class="terminal-frame-card" id="sync-instrument-lab">
+        <summary>VOX / Дополнительные признаки инструментов</summary>
+        <p class="hint">Офлайн-анализ коротких участков готовой вокальной дорожки и признаков C. Сам график не управляет лентой; отдельно можно включить экспериментальный цветовой отклик. Вне проверенных окон F0 неизвестна.</p>
+        <label>Пилот <select id="sync-instrument-track"><option value="">Текущая карта C</option></select></label>
+        <button type="button" id="sync-instrument-refresh">Обновить</button>
+        <p class="hint" id="sync-instrument-status" role="status">Открой диагностику, чтобы прочитать дополнительные признаки.</p>
+        <div id="sync-instrument-data"></div>
+        <p class="hint" id="sync-instrument-source"></p>
+      </details>
+    </div>
+    <div id="terminal-page-room" class="terminal-page terminal-page-room" data-terminal-page="room" role="region" aria-labelledby="terminal-tab-room" hidden>
+      <div class="terminal-pane-title"><span class="terminal-eyebrow">MAP / 04</span><h2>Карта комнаты</h2><span class="terminal-pane-tag">СТОЛ / КОМНАТА / ПОТОЛОК</span></div>
+      <button data-terminal-go="calibration" class="terminal-back" type="button">← К ручным тестам</button>
+      <details id="sync-room-map" open>
+        <summary>Карта ленты · стол, комната и потолок</summary>
+        <p class="hint" id="sync-room-source">Жду настройки длины ленты…</p>
+        <form id="sync-room-form" hidden>
+          <p class="hint">Считай диоды от выхода контроллера. Граница — последний LED предыдущей зоны. Перетащи две ручки или введи номера. Красный, зелёный и синий здесь только обозначения на схеме.</p>
+          <div class="sync-room-slider">
+            <div class="sync-room-bar" id="sync-room-bar" aria-hidden="true"></div>
+            <input id="sync-room-edge-1" type="range" min="0" max="200" step="1" aria-label="Граница стол и комната">
+            <input id="sync-room-edge-2" type="range" min="0" max="200" step="1" aria-label="Граница комната и потолок">
+          </div>
+          <div class="hint sync-room-axis"><span>1 · от контроллера</span><span id="sync-room-end"></span></div>
+          <div class="sync-room-counts" aria-label="Диапазоны и количество диодов">
+            <span class="sync-room-desk" id="sync-room-count-desk"></span>
+            <span class="sync-room-middle" id="sync-room-count-room"></span>
+            <span class="sync-room-ceiling" id="sync-room-count-ceiling"></span>
+          </div>
+          <div class="sync-room-numbers">
+            <label>Стол → комната <input id="sync-room-number-1" type="number" min="1" step="1" inputmode="numeric" required></label>
+            <label>Комната → потолок <input id="sync-room-number-2" type="number" min="2" step="1" inputmode="numeric" required></label>
+          </div>
+          <div class="sync-room-buttons">
+            <button id="sync-room-save" type="submit">Сохранить карту</button>
+            <button id="sync-room-reset" type="button">Сбросить на трети</button>
+          </div>
+          <p id="sync-room-message" class="hint" role="status"></p>
+          <div class="sync-room-check">
+            <button id="sync-room-show" type="button">Показать границы на ленте</button>
+            <p class="hint">Только вручную после «Стоп» и подключения: один неподвижный образец A/B/A из двух слабых смешанных оттенков, не красный/зелёный/синий. При потере связи транспорт может переподключиться. Ползунки, сохранение и сброс ничего не отправляют на ленту.</p>
+            <p class="hint" id="sync-room-test-status" role="status"></p>
+          </div>
+        </form>
+      </details>
+    </div>
+    <div id="terminal-page-calibration" class="terminal-page terminal-page-calibration" data-terminal-page="calibration" role="region" aria-labelledby="terminal-tab-calibration" hidden>
+      <div class="terminal-pane-title"><span class="terminal-eyebrow">CAL / 05</span><h2>Ручные тесты</h2><span class="terminal-pane-tag">ТОЛЬКО ВРУЧНУЮ</span></div>
+
+      <p class="hint">Останови музыку перед тестом. Выбор раздела не отправляет команду.</p>
+      <div id="sync-calibration-host"><!--TERMINAL_CALIBRATION_PANEL--><button id="terminal-calibration-back" type="button" class="terminal-back" hidden>← Все тесты</button><button data-terminal-go="room" class="terminal-calibration-link" type="button"><strong>02 · Комната</strong><span>Границы стола, комнаты и потолка →</span></button></div>
+      <details class="terminal-legacy-tests">
+        <summary>Старые тесты заливки</summary>
+        <div class="sync-pair">
+          <button data-op="red" type="button">Красный</button>
+          <button data-op="green" type="button">Зелёный</button>
         </div>
       </details>
-      <div class="sync-test">
-        <button data-op="connect" type="button">Связь</button>
-        <button data-op="red" type="button">Красный</button>
-        <button data-op="green" type="button">Зелёный</button>
-      </div>
-      <div class="sync-pair">
-        <button data-op="stop" type="button" title="Оставить последний цвет">Стоп</button>
-        <button data-op="off" type="button">Выключить</button>
-      </div>
-      <div id="sync-status" class="hint" role="status"></div>
-      <div id="sync-err" role="alert"></div>
-    </section>
+    </div>
+    <div id="terminal-page-diagnostics" class="terminal-page terminal-page-diagnostics" data-terminal-page="diagnostics" role="region" aria-labelledby="terminal-tab-diagnostics" hidden>
+      <div class="terminal-pane-title"><span class="terminal-eyebrow">LOG / 06</span><h2>Диагностика</h2><span class="terminal-pane-tag">ПЕРЕДАЧА / ACK</span></div>
+      <details class="terminal-frame-card terminal-advanced" id="terminal-lab-settings">
+        <summary>Расширенные режимы и состояние эффектов</summary>
+        <div class="stack">
+          <div class="terminal-quick-grid">
+            <label class="row">Планировщик V2 <input type="checkbox" id="sync-scheduler-v2" checked></label>
+            <label class="row">Привязка C · V2 <input type="checkbox" id="sync-sync-lock-v2"></label>
+            <label class="row">Нативный акцент · β <input type="checkbox" id="sync-native-accent-beta"></label>
+            <p class="hint" id="sync-native-accent-status" role="status">Нативный акцент выключен. Оригинальная реакция сохранена.</p>
+            <label class="row">Вокал / партии · β <input type="checkbox" id="sync-instrument-reaction"></label>
+            <label class="row">Мягче в тихих местах · эксперимент <input type="checkbox" id="sync-calm-smooth"></label>
+          </div>
+          <details class="terminal-expert-live">
+            <summary>Состояние и объяснение дополнительных эффектов</summary>
+          <p class="hint" id="sync-additional-effect-status">Дополнительный кадр пока не передан.</p>
+          <p class="hint" id="sync-instrument-reaction-status">Высота вокала: эксперимент выключен.</p>
+          <p class="hint" id="sync-primary-reaction-status" role="status">6s: выключено.</p>
+          <p class="hint" id="sync-envelope-reaction-status" role="status">Волна и спад: выключены.</p>
+          <p class="hint" id="sync-spatial-status" role="status">Удержание рисунка: выключено.</p>
+          <p class="hint" id="sync-arrangement-status" role="status">Паузы, партии, бас: выключены.</p>
+          <button data-op="next" type="button" hidden>Следующая сцена</button>
+          <details class="terminal-quick-help">
+            <summary>Что меняют режимы</summary>
+            <p class="hint">Привязка C V2: использует свежую позицию music CLI только для поиска аудиоотпечатка, не создаёт кадры при потере подтверждения, паузе, перемотке и смене песни. Только авто music CLI; выбор после «Стоп».</p>
+            <p class="hint">Планировщик V2 проверяет окно передачи и восстановление после задержки. Изменить после «Стоп». Фактическое свечение зависит от контроллера.</p>
+            <p class="hint">Дополнительный цвет только при подтверждённых признаках и доступном пространственном кадре. Не заменяет обычные удары. Включать после «Стоп».</p>
+            <p class="hint">Стол, комната и потолок по сохранённым границам. Не меняют исходную яркость и не заставляют контроллер отправлять новые кадры. Включать после «Стоп».</p>
+            <p class="hint">Вокал и вступления слоёв: только по проверяемым локальным признакам C в известных интервалах, с планировщиком V2. Меняет оттенки внутри уже разрешённого пространственного кадра без дополнительных отправок, не удар и не яркость. Включить после «Стоп».</p>
+            <p class="hint">6s: локальная экспериментальная подсказка по гитарной дорожке, стереобалансу и контуру вокала. Нужны карта C, V2 и сохранённые границы комнаты. Меняется оттенок одного участка только в уже разрешённом кадре; удар, яркость и отправка остаются прежними. ACK означает ответ контроллера, а не видимость оттенка.</p>
+            <p class="hint">Басовая волна двигает одну границу уже выбранных оттенков. Новый тёплый цвет не добавляется. Затухание может один раз заменить запуск градиента редкими более тёмными ступенями, если на готовых данных есть длительный спад. Тихая плавность экспериментальна и не подавляет удары.</p>
+            <p class="hint">Паузы, партии и бас: по готовым данным 6s ищет уход и возврат нескольких слоёв, устойчивую смену фактуры и живой бас в плотном ритме. Меняет форму только внутри уже разрешённого короткого пространственного кадра, без новых вспышек и пакетов. ACK не измеряет видимость.</p>
+            <p class="hint" id="sync-color-separation-hint">Холодный бас, тёплые верха и вокал, цветовые группы по карте C. Цветные группы — когда позволяет Bluetooth, исходные удары и яркость сохраняются. Включено по умолчанию; отключение возвращает исходный режим.</p>
+            <p class="hint">Эффект выбирается по готовой карте C и применяется только на подходящих цветных кадрах; не заменяет исходный рисунок удара. «Выкл.» возвращает прежний режим, выбор до «Музыка». При совпадении со слабой перкуссией приоритет у неё, затем у выбранного эффекта, затем у карты комнаты.</p>
+          </details>
+          </details>
+        </div>
+      </details>
+      <details class="terminal-frame-card" id="terminal-source-check">
+        <summary>Источник · текущий трек</summary>
+        <button type="button" id="sync-source-status-check">Проверить трек из music CLI</button>
+        <p class="hint" id="sync-source-status" aria-live="polite">Проверка названия, состояния и локальной карты. Не запускает воспроизведение.</p>
+      </details>
+      <details id="sync-effect-preview" class="terminal-frame-card">
+        <summary>Новые рисунки β</summary>
+        <label class="row">Приоритет подтверждённых смен слоёв · β <input id="sync-optional-conflict-rank" type="checkbox"></label>
+        <p class="hint">Выбирает между уже разрешёнными вариантами одного пакета, не добавляет команд и не изменяет исходного ритма.</p>
+        <label class="row">Новые рисунки без лишних команд · β <input id="sync-same-wire-creative" type="checkbox"></label>
+        <p class="hint">Эксперимент, по умолчанию выключен. Перестановка уже разрешённого рисунка без дополнительных команд; только при подходящей карте и цифровых ограничениях. Фактический интервал и видимость не гарантированы.</p>
+        <p id="sync-same-wire-status" class="hint">Нет данных текущего сеанса. Физический показ не подтверждён.</p>
+        <label class="row">Строже сохранять исходные удары · β <input id="sync-strict-c-priority" type="checkbox"></label>
+        <p class="hint">Может исключать часть дополнительных удержаний, если они конфликтуют с исходным ритмом. Видимый результат не гарантирован.</p>
+        <p class="hint">Выбранные три переключателя сохраняются в этом профиле. Ниже — расчёт 25 идей; сам просмотр не отправляет команду.</p>
+        <p id="sync-effect-preview-status" class="hint" aria-live="polite">Открой раздел для проверки карты.</p>
+        <p id="sync-effect-preview-cue"></p>
+        <p id="sync-effect-preview-geometry" class="hint"></p>
+        <p id="sync-effect-preview-blockers" class="hint"></p>
+        <button type="button" id="sync-effect-preview-calibrate">Ручная калибровка цветов</button>
+        <p class="hint">Калибровка выполняется вручную в отдельном разделе. Не все рассчитанные эффекты имеют подтверждённое окно отправки; новых физически проверенных цветов по умолчанию нет.</p>
+      </details>
+      <details id="sync-diagnostics" open>
+        <summary>Диагностика передачи и времени показа</summary>
+        <p id="sync-diag-status" class="hint">Данных от сервера пока нет.</p>
+        <p id="sync-anchor-detail" class="hint">Привязка V2 выключена.</p>
+        <label class="row">Старый сбор замеров для планировщика · β <input id="sync-persistent-ack-timing" type="checkbox"></label>
+        <p class="hint" id="sync-passive-timing-status">Старый сбор замеров выключен.</p>
+        <div id="sync-diag-data" class="sync-diag-content" hidden>
+          <p class="hint">План строится на ПК. Фактическая строка — команда с ответом контроллера, не измерение на ленте. Отметки отправки и ACK идут по монотонным часам сервера, а позиция трека — по карте C.</p>
+          <div class="row">
+            <label class="hint"><input id="sync-diag-freeze" type="checkbox"> Зафиксировать вид (не останавливает музыку)</label>
+            <label class="hint"><input id="sync-diag-all" type="checkbox"> Промежуточные события</label>
+          </div>
+          <details id="sync-ack-classes">
+            <summary>Скорость отправок · текущий сеанс</summary>
+            <p class="hint">Обычные подтверждённые команды, без дополнительных тестов. Задержка ACK не доказывает цвет или момент свечения.</p>
+            <label class="row">Сохранять замеры между запусками (без тестов) <input id="sync-history-ack-recording" type="checkbox" checked></label>
+            <p class="hint" id="sync-history-ack-status">Архив записывается при обычном прослушивании. Только локальные ACK, срок 12 ч. Новые эффекты сам по себе не включает.</p>
+            <pre class="hint" id="sync-ack-class-stats" style="white-space:pre-wrap">Пока нет измерений.</pre>
+          </details>
+          <details id="sync-pipeline-proof">
+            <summary>Что реально прошло до ленты</summary>
+            <pre id="sync-pipeline-proof-status" class="hint" style="white-space:pre-wrap">Нет данных.</pre>
+          </details>
+          <div class="sync-diag-frames">
+            <article>
+              <h4>Последняя команда с ACK</h4>
+              <p id="sync-diag-ack" class="hint"></p>
+              <pre id="sync-diag-ack-payload" aria-label="Точные цвета и параметры подтверждённой команды"></pre>
+            </article>
+            <article>
+              <h4>Последний расчёт</h4>
+              <p id="sync-diag-intent" class="hint"></p>
+              <pre id="sync-diag-intent-payload" aria-label="Цвета и параметры расчётного кадра"></pre>
+            </article>
+          </div>
+          <div id="sync-diag-map-cues" hidden>
+            <h4>Слои и спектр карты C</h4>
+            <p class="hint" id="sync-diag-map-source"></p>
+            <p class="hint" id="sync-diag-layers"></p>
+            <p class="hint" id="sync-diag-entrances"></p>
+            <p class="hint" id="sync-diag-spectrum"></p>
+          </div>
+          <div>
+            <h4>Сколько держался рисунок</h4>
+            <p class="hint">Оценка по цифровым кадрам: чёрный не считается цветом. Эффекты прошивки отдельно.</p>
+            <ul id="sync-diag-dwell" class="sync-diag-dwell"></ul>
+          </div>
+          <div>
+            <h4>Лента событий</h4>
+            <p id="sync-diag-summary" class="hint"></p>
+            <div class="sync-diag-scroll" tabindex="0" aria-label="Последние события передачи">
+              <table class="sync-diag-events">
+                <thead><tr><th scope="col">Позиция</th><th scope="col">Событие</th><th scope="col">Причина</th><th scope="col">Маршрут и ACK</th></tr></thead>
+                <tbody id="sync-diag-events"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </details>
 
+      <details class="terminal-audio-graph">
+        <summary>График и задержка</summary>
+          <label class="row">График и задержка<input type="checkbox" id="sync-debug"></label>
+        <canvas id="sync-graph" width="680" height="172" hidden></canvas>
+      <div class="hint" id="sync-stats" hidden></div>
+      </details>
+    </div>
+    <div id="terminal-page-ab" class="terminal-page" data-terminal-page="ab" role="region" aria-labelledby="terminal-tab-ab" hidden>
+      <div class="terminal-pane-title"><span class="terminal-eyebrow">LAB / 07</span><h2>Сравнение A/B</h2><span class="terminal-pane-tag">БЕЗ ЛЕНТЫ</span></div>
+      <div id="sync-ab-lab" class="terminal-frame-card"></div>
+    </div>
+    <div id="terminal-page-cinema" class="terminal-page terminal-page-cinema" data-terminal-page="cinema" role="region" aria-labelledby="terminal-tab-cinema" hidden>
+      <div class="terminal-pane-title"><span class="terminal-eyebrow">SCREEN / 07</span><h2>Экран и Classic</h2><span class="terminal-pane-tag">ОТДЕЛЬНЫЕ РЕЖИМЫ</span></div>
+
+      <div class="terminal-frame-card">
+      <div class="row">
+        <label for="sync-monitor">Экран для кино</label>
+        <select id="sync-monitor"></select>
+      </div>
+        <div class="sync-pair">
+          <button data-op="cinema" type="button">Кино · экран</button>
+          <button data-op="classic" type="button">Classic · звук</button>
+        </div>
+        <p class="hint">Кино использует выбранный экран. Classic сохраняет три зоны RGB. Оба режима запускаются только по кнопке.</p>
+      </div>
+    </div>
+    </section>
+    <div id="terminal-page-native" class="terminal-page terminal-page-native" data-terminal-page="native" role="region" aria-labelledby="terminal-tab-native" hidden>
+      <div class="terminal-pane-title"><span class="terminal-eyebrow">NATIVE / 08</span><h2>Ручное управление</h2><span class="terminal-pane-tag">КОНТРОЛЛЕР</span></div>
+
+      <p class="hint">Исходные настройки контроллера. Ручная команда может остановить синхронизацию с ПК.</p>
     <section class="card" aria-labelledby="lights-heading">
       <div class="row">
         <h2 id="lights-heading">Lights</h2>
@@ -361,6 +675,8 @@
     </div>
 
     <p id="status" role="status"></p>
+    </div>
+
   </main>
 </body>
 </html>

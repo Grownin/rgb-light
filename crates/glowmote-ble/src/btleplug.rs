@@ -12,6 +12,13 @@ use uuid::Uuid;
 
 use crate::{Found, Notifications};
 
+pub(crate) fn transport_fingerprint(peripheral: &Peripheral) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let id = peripheral.id().to_string();
+    // Opaque local identity only; never expose the Bluetooth identifier.
+    Some(format!("{:x}", Sha256::digest(format!("glowmote-transport-v1:{id}").as_bytes())))
+}
+
 pub async fn scan(duration: Duration) -> Result<Vec<Found>> {
     let manager = Manager::new().await?;
     let adapter = manager

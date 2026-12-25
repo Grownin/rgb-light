@@ -138,6 +138,36 @@ class Scenes(unittest.TestCase):
 
 
 class Transport(unittest.TestCase):
+    def setUp(self):
+        self.pilot = "C · AI · Monolith"
+        def available():
+            return ("Авто · music CLI", self.pilot), {}
+        def select(pilot, name):
+            pilot.name, pilot.neural, pilot.tracker = name, object(), object()
+        def apply(pcm, features, cfg, *args):
+            features.update(mapped=True,next_kick=1000)
+        for fixture in (patch("engine.neural_choices", side_effect=available),
+                        patch("engine.Pilot.select", autospec=True, side_effect=select),
+                        patch("engine.Pilot.apply", side_effect=apply),
+                        patch("engine.Pilot.paint", side_effect=lambda frame,*args:frame)):
+            fixture.start()
+            self.addCleanup(fixture.stop)
+
+    def service(self, proxy):
+        result = Sync(proxy)
+        # Legacy transport tests intentionally use simplified mapped fixtures without a raw position.
+        # The v2 sender's epoch/deadline cases have their own position-aware test_send_policy.py.
+        result.command("settings", options={"pilot": self.pilot, "scheduler_v2":False})
+        return result
+
+    def test_c_without_confirmed_playhead_holds_without_writes(self):
+        proxy = FakeGlowmote()
+        service = self.service(proxy)
+        with patch("sources.live_audio", return_value=signal(120,.12)), patch("engine.Pilot.apply"):
+            service.run_music(threading.Event())
+        self.assertFalse(proxy.calls)
+        self.assertIn("новые команды не отправляются", service.state()["features"]["pilot_status"])
+
     def test_first_manual_scene_never_repeats_configured_scene(self):
         cfg=DEFAULTS|dict(mode="Фиксированная сцена",scene="Орбита")
         for seed in range(60):
@@ -148,9 +178,9 @@ class Transport(unittest.TestCase):
         from engine import DEVICE
         proxy=FakeGlowmote()
         proxy.device=DEVICE
-        service=Sync(proxy)
+        service=self.service(proxy)
         def apply(pcm,f,cfg,*args):
-            f.update(direct_fill=True)
+            f.update(mapped=True,next_kick=1000,direct_fill=True)
         with patch("sources.live_audio",return_value=signal(120,.12)), \
                 patch("engine.Pilot.apply",side_effect=apply), \
                 patch("engine.Pilot.paint",return_value=[(0.,0.,.6)]*12):
@@ -162,7 +192,7 @@ class Transport(unittest.TestCase):
         from engine import DEVICE
         proxy=FakeGlowmote()
         proxy.device=DEVICE
-        service=Sync(proxy)
+        service=self.service(proxy)
         scene=threading.Event()
         original=proxy.api
         def send(path,**body):
@@ -173,6 +203,7 @@ class Transport(unittest.TestCase):
         proxy.api=send
         stages=iter((True,True,False,True))
         def apply(pcm,f,cfg,*args):
+            f.update(mapped=True,next_kick=1000)
             if next(stages):
                 f.update(native_gradient=25,pilot_status="B")
         def feed(stop):
@@ -183,12 +214,86 @@ class Transport(unittest.TestCase):
             self.assertTrue(proxy.sent.wait(1))
             yield from signal(120,.04)
             self.assertTrue(scene.wait(1))
-        with patch("sources.live_audio",feed),patch("engine.Pilot.apply",side_effect=apply):
+        with patch("sources.live_audio",feed),patch("engine.Pilot.apply",side_effect=apply), \
+             patch("engine.Renderer.render",return_value=([(0.,0.,.6)]*12,"Орбита")):
             service.run_music(threading.Event())
         calls=[k for k,_ in proxy.calls if k!="status"]
         self.assertEqual(calls,["diy","scene_effect","diy","diy_upload","diy","scene_effect","color"])
         effects=[data for op,data in proxy.calls if op=="scene_effect"]
         self.assertEqual([e["speed"] for e in effects],[25,25])
+
+    def test_optional_color_split_preserves_the_following_drum_fill(self):
+        from engine import DEVICE
+        proxy=FakeGlowmote()
+        proxy.device=DEVICE
+        service=self.service(proxy)
+        service.command("settings", options={"color_separation":True})
+        phases=iter(range(3))
+        def apply(pcm,f,cfg,*args):
+            i=next(phases)
+            f.update(mapped=True, direct_fill=i != 0, kick_age=1 if i==2 else 75,
+                     next_kick=250 if i==1 else 30, drum=i==2, impact=i==2)
+        def feed(stop):
+            for i in range(3):
+                yield next(iter(signal(120,.04)))
+                self.assertTrue(proxy.sent.wait(1))
+                proxy.sent.clear()
+        original=proxy.api
+        def send(path,**params):
+            result=original(path,**params)
+            if path=="diy_fill":
+                proxy.sent.set()
+            return result
+        proxy.api=send
+        def decorate(pixels,features,*,allow_uniform=False):
+            return tuple(["#030000"]*100+["#000003"]*100) if allow_uniform else None
+        renderer=iter([[(0,0,.6)]*6+[(0,0,.8)]*6,[(0,0,.6)]*12,[(0,0,.4)]*12])
+        with patch("sources.live_audio",feed),patch("engine.Pilot.apply",side_effect=apply), \
+             patch("engine.Renderer.render",side_effect=lambda *a:(next(renderer),"Орбита")), \
+             patch("engine.propose_zones",side_effect=decorate):
+            service.run_music(threading.Event())
+        writes=[(name,data) for name,data in proxy.calls if name!="status"]
+        self.assertEqual([name for name,_ in writes],["diy","diy_upload","diy_upload","diy_fill"])
+        self.assertEqual(writes[2][1]["pixels"],tuple(["#030000"]*100+["#000003"]*100))
+        self.assertEqual(writes[3][1],{"leds":200,"rgb":"000002","brightness":2})
+
+    def test_original_art_full_hit_after_compact_pattern(self):
+        from engine import DEVICE
+        proxy=FakeGlowmote()
+        proxy.device=DEVICE
+        service=self.service(proxy)
+        service.command("settings", options={"color_separation":True})
+        phases=iter(range(3))
+        def apply(pcm,f,cfg,*args):
+            i=next(phases)
+            f.update(mapped=True, direct_fill=i!=0, ai_section="verse",
+                     ai_age=5.,ai_left=5.,position=10.,tone_band=4,
+                     composition_kind="metal",composition_phase=0,
+                     kick_age=1 if i==2 else 90,next_kick=20 if i==2 else 400,
+                     drum=i==2,impact=i==2)
+        def feed(stop):
+            for _ in range(3):
+                yield next(iter(signal(120,.04)))
+                self.assertTrue(proxy.sent.wait(1))
+                proxy.sent.clear()
+        original=proxy.api
+        def send(path,**params):
+            result=original(path,**params)
+            if path=="diy_fill":
+                proxy.sent.set()
+            return result
+        proxy.api=send
+        renderer=iter([[(0,0,.6)]*6+[(0,0,.8)]*6,[(0,0,.8)]*12,[(0,0,.4)]*12])
+        with patch("sources.live_audio",feed),patch("engine.Pilot.apply",side_effect=apply), \
+             patch("engine.Renderer.render",side_effect=lambda *a:(next(renderer),"Орбита")):
+            service.run_music(threading.Event())
+        writes=[(name,data) for name,data in proxy.calls if name!="status"]
+        self.assertEqual([name for name,_ in writes],["diy","diy_upload","diy_upload","diy_fill"])
+        self.assertGreater(len(set(writes[2][1]["pixels"])),1)
+        self.assertEqual(writes[3][1],{"leds":200,"rgb":"000002","brightness":2})
+        state=service.state()
+        self.assertEqual(len(state["composition_zones"]),200)
+        self.assertEqual(set(state["zones"]),{"#000002"})
 
     def test_rejected_gradient_returns_to_diy(self):
         from engine import DEVICE
@@ -201,14 +306,14 @@ class Transport(unittest.TestCase):
             return original(path,**body)
         proxy.api=send
         def apply(pcm,f,cfg,*args):
-            f.update(native_gradient=25,pilot_status="B")
+            f.update(mapped=True,next_kick=1000,native_gradient=25,pilot_status="C")
         with patch("sources.live_audio",return_value=signal(120,.12)),patch("engine.Pilot.apply",side_effect=apply):
-            Sync(proxy).run_music(threading.Event())
+            self.service(proxy).run_music(threading.Event())
         self.assertTrue(proxy.sent.is_set())
 
     def test_full_music_frame(self):
         proxy = FakeGlowmote()
-        service = Sync(proxy)
+        service = self.service(proxy)
         self.addCleanup(service.stop)
 
         def feed(stop):
@@ -223,7 +328,7 @@ class Transport(unittest.TestCase):
         self.assertEqual(len(proxy.calls[-1][1]["pixels"]), 200)
 
     def test_fixed_next_and_live_settings(self):
-        service = Sync(None)
+        service = self.service(None)
         resume, advanced = threading.Event(), threading.Event()
 
         def feed(stop):
@@ -248,7 +353,7 @@ class Transport(unittest.TestCase):
                 service.stop()
 
     def test_delay_and_preview(self):
-        service = Sync(None)
+        service = self.service(None)
         service.command("settings", options={"offset":120})
         with patch("sources.live_audio", return_value=signal(440, .16)):
             service.run_music(threading.Event())
@@ -259,7 +364,7 @@ class Transport(unittest.TestCase):
 
     def test_expired(self):
         proxy = FakeGlowmote()
-        service = Sync(proxy)
+        service = self.service(proxy)
         service._last_seen -= 20
         with patch("sources.live_audio", return_value=signal(80,.2)):
             service.run("music", None, threading.Event())

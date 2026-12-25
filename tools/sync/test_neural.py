@@ -77,21 +77,22 @@ class NeuralTests(unittest.TestCase):
                 os.chdir(old)
 
     def test_play_and_fallback(self):
-        d=dict(id='test',rate=8000,duration_samples=80000,fingerprint=[50]*1000,
+        uid='a'*64+'-80000'
+        d=dict(id=uid,rate=8000,duration_samples=80000,fingerprint=[50]*1000,
                half=[],beats=[],frames=[[70,0,0,255]+[80]*12]*500,tempo=[[0,0,0]]*3,
                sections=[[0,'verse',255]],chroma=[[0]*14]*50,kicks=[])
-        name=nm.PREFIX+'Monolith'
-        cfg=settings({'pilot':name})
+        name=nm.PREFIX+'Synthetic'
+        cfg=settings({'pilot':name},pilot_choices=(name,))
         with tempfile.TemporaryDirectory() as folder,patch.object(nm,'HOME',Path(folder)), \
              patch.object(pilot_sync,'load_track',return_value=d),patch.object(pilot_sync,'player_time') as clock:
-            path=nm.filename('test')
+            path=nm.filename(uid)
             path.parent.mkdir()
             path.write_bytes(b'broken')
             p=pilot_sync.Pilot()
             p.select(name)
             self.assertTrue(p.missing_ai)
             self.assertIsNotNone(p.tracker)
-            path.write_bytes(zlib.compress(json.dumps(sample()).encode()))
+            path.write_bytes(zlib.compress(json.dumps(sample()|{'id':uid}).encode()))
             p.select(name)
             self.assertFalse(p.missing_ai)
             a,r=Analyzer(),Renderer(seed=7)
@@ -105,7 +106,7 @@ class NeuralTests(unittest.TestCase):
                 self.assertTrue(f['direct_fill'])
                 self.assertEqual(len(set(out)),1)
                 self.assertLessEqual(sum(bytes.fromhex(quantize(out[0],2)[1:])),5)
-            p.select('Monolith')
+            p.select('Synthetic')
             self.assertIsNone(p.neural)
 
     def test_subsection_cut_inside_intro_and_no_drone_pulses(self):
@@ -358,19 +359,40 @@ class AutoMusicTests(unittest.TestCase):
         self.assertIsNone(identify(meta|{'mpris:length':20000000},{'first':item}))
         self.assertEqual(identify({'xesam:url':'file:///dir/1%20Test.flac'},{'first':item}),'first')
 
+    def test_single_album_alias_requires_unique_exact_title_artist_and_duration(self):
+        from music_follow import identify
+        meta={"xesam:title":"Planet Telex","xesam:artist":["Radiohead"],"xesam:album":"The Bends","mpris:length":259200000}
+        single={"id":"x-2073600","path":"/music/single.flac","tags":{"title":"Planet Telex","artist":"Radiohead","album":"High & Dry / Planet Telex"}}
+        remix={"id":"x-2073600","tags":{"title":"Planet Telex (Mix)","artist":"Radiohead","album":"The Bends"}}
+        self.assertEqual(identify(meta,{"single":single,"remix":remix}),"single")
+        self.assertIsNone(identify(meta,{"single":single,"duplicate":single}))
+        self.assertIsNone(identify(meta|{"mpris:length":260500000},{"single":single}))
+        self.assertIsNone(identify(meta|{"xesam:artist":["Different"]},{"single":single}))
+        album=single|{"tags":single["tags"]|{"album":"The Bends"}}
+        self.assertEqual(identify(meta,{"single":single,"album":album}),"album")
+
+    def test_tagless_track_requires_exact_name_and_duration(self):
+        from music_follow import identify
+        item=dict(tags={'album':'JPOP.ru'},id='x-80000',path='/music/01. メトロ.flac')
+        title={'xesam:title':'メトロ','mpris:length':10000000}
+        self.assertEqual(identify(title,{'disc — 01. メトロ':item}),'disc — 01. メトロ')
+        self.assertIsNone(identify(title|{'mpris:length':30000000},{'disc — 01. メトロ':item}))
+        self.assertIsNone(identify(title|{'xesam:title':'メト'},{'disc — 01. メトロ':item}))
+        self.assertIsNone(identify(title,{'disc — 01. メトロ':item,'other':item}))
+
     def test_switch_pause_unknown(self):
         import music_follow as mf
         from unittest.mock import Mock
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
             (root/'tracks.json').write_text('[]')
-            (root/'catalog.json').write_text(json.dumps({k:dict(tags={},id='x-80000') for k in ['One','Two']}))
+            (root/'catalog.json').write_text(json.dumps({k:dict(tags={'title':k,'artist':'test'},id='x-80000') for k in ['One','Two']}))
             follow=mf.Follow.__new__(mf.Follow)
             follow.stop=Mock()
             sequence=iter([('Playing','One'),('Paused','One'),('Playing','Two'),('Playing','Other')])
             def poll():
                 state,title=next(sequence)
-                return dict(PlaybackStatus=state,Metadata={'xesam:title':title})
+                return dict(PlaybackStatus=state,Metadata={'xesam:title':title,'xesam:artist':['test'],'mpris:length':10000000})
             results=[]
             def wait(seconds):
                 results.append(follow.result)

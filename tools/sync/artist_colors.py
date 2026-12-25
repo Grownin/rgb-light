@@ -6,8 +6,6 @@ import re
 from pilot_forms import ROOT
 
 FILE = ROOT/"Цвета групп.txt"
-if not FILE.exists():
-    FILE = Path.home()/"Рабочий стол"/"RGB Light — тесты"/"Цвета групп.txt"
 COLORS = {
     "красный":"ff0000", "алый":"ff1800", "бордовый":"9c002a", "оранжевый":"ff7700",
     "янтарный":"ffad00", "жёлтый":"ffdd00", "золотой":"ffbf00", "лайм":"80ff00",

@@ -4,7 +4,11 @@ use std::future::Future;
 use std::time::Duration;
 
 use glowmote_core::{Rgb, ideal};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, MutexGuard};
+
+mod deferred;
+pub use deferred::{DeferredMarks, DeferredProbeReceipt, NativeReturnReceipt, NativeAuditionReceipt, PreparedReceipt, MusicAccentReady, MusicAccentReceipt};
+use glowmote_core::static_drawing::StaticDrawing;
 
 #[cfg(feature = "ble")]
 mod ble;
@@ -17,6 +21,8 @@ pub enum Error {
     Invalid(String),
     #[error("not connected")]
     NotConnected,
+    #[error("{0}")]
+    ProbeConflict(String),
     #[error("{0} not found; scan again")]
     NotFound(String),
     #[error("{0}")]
@@ -37,6 +43,16 @@ impl From<Error> for String {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+#[derive(Clone,Debug,serde::Serialize,PartialEq,Eq)]
+pub struct TransportReceipt {
+    pub device:String, pub link:String, pub generation:u64, pub before:u64, pub after:u64,
+}
+fn transport_receipt(before:Option<(String,String,u64,u64)>,after:Option<(String,String,u64,u64)>)->Option<TransportReceipt>{
+    let (dev,link,g,a)=before?;let (dev2,link2,g2,b)=after?;
+    if dev!=dev2||link!=link2||g!=g2||b<=a{return None;}
+    Some(TransportReceipt{device:dev,link,generation:g,before:a,after:b})
+}
+
 /// Finds and opens lights. The `ble` feature provides `Ble` for desktop and Android; tests
 /// and other targets supply their own.
 pub trait Radio: Send + Sync + 'static {
@@ -56,6 +72,8 @@ pub trait Radio: Send + Sync + 'static {
 
 /// An open connection, as `glowmote_ble::Light` provides it.
 pub trait Link: Send + 'static {
+    // No proof on backends that cannot verify a physical connection.
+    fn transport_stamp(&self) -> Option<(String,String,u64,u64)> { None }
     fn name(&self) -> &str;
     fn send(
         &mut self,
@@ -74,6 +92,66 @@ pub trait Link: Send + 'static {
         &mut self,
         upload: &ideal::DiyUpload,
     ) -> impl Future<Output = anyhow::Result<bool>> + Send;
+    // Opt-in support. Existing Link backends that do not know the fixed
+    // deferred protocol must fail closed and cannot send an experiment.
+    fn bounded_ready(&self, _drawing: &StaticDrawing) -> bool {
+        false
+    }
+    fn bounded_stage<'a>(
+        &'a mut self,
+        _before: &'a StaticDrawing,
+        _after: &'a StaticDrawing,
+        _at: tokio::time::Instant,
+        _marks: &'a mut DeferredMarks,
+    ) -> impl Future<Output = anyhow::Result<()>> + Send + 'a {
+        async { Err(anyhow::anyhow!("bounded staging unsupported")) }
+    }
+    fn audition_ready(&self) -> bool { false }
+    fn audition_start<'a>(&'a mut self, _at:tokio::time::Instant,
+        _marks:&'a mut DeferredMarks)->impl Future<Output=anyhow::Result<()>>+Send+'a {
+        async { Err(anyhow::anyhow!("audition unsupported")) }
+    }
+    fn audition_finish<'a>(&'a mut self, _color:ideal::CueReturn, _at:tokio::time::Instant,
+        _marks:&'a mut DeferredMarks)->impl Future<Output=anyhow::Result<()>>+Send+'a {
+        async { Err(anyhow::anyhow!("audition unsupported")) }
+    }
+    fn music_accent_ready(&self,_before:&glowmote_core::static_drawing::AccentBefore)->bool {false}
+    fn music_accent_start<'a>(&'a mut self,_before:&'a glowmote_core::static_drawing::AccentBefore,_at:tokio::time::Instant,
+      _marks:&'a mut DeferredMarks)->impl Future<Output=anyhow::Result<()>>+Send+'a {async {Err(anyhow::anyhow!("music accent unsupported"))}}
+    fn music_accent_den<'a>(&'a mut self,_at:tokio::time::Instant,_marks:&'a mut DeferredMarks)->impl Future<Output=anyhow::Result<()>>+Send+'a {async {Err(anyhow::anyhow!("music accent unsupported"))}}
+    fn music_accent_fill<'a>(&'a mut self,_color:ideal::CueReturn,_deadline:Option<tokio::time::Instant>,_at:tokio::time::Instant,
+      _marks:&'a mut DeferredMarks)->impl Future<Output=anyhow::Result<()>>+Send+'a {async {Err(anyhow::anyhow!("music accent unsupported"))}}
+    fn audition_short_finish<'a>(&'a mut self, _color:ideal::CueReturn, _at:tokio::time::Instant,
+        _marks:&'a mut DeferredMarks)->impl Future<Output=anyhow::Result<()>>+Send+'a {
+        async { Err(anyhow::anyhow!("short audition unsupported")) }
+    }
+    fn native_return_ready(&self, _style: u8) -> bool { false }
+    fn native_return_probe<'a>(&'a mut self, _style: u8, _start: tokio::time::Instant,
+        _marks: &'a mut DeferredMarks) -> impl Future<Output = anyhow::Result<()>> + Send + 'a {
+        async { Err(anyhow::anyhow!("native return unsupported")) }
+    }
+    fn diy_deferred_ready(&self) -> bool {
+        false
+    }
+    fn diy_deferred_stage<'a>(
+        &'a mut self,
+        _upload: &'a ideal::DiyUpload,
+        _start: tokio::time::Instant,
+        _marks: &'a mut DeferredMarks,
+    ) -> impl Future<Output = anyhow::Result<()>> + Send + 'a {
+        async { Err(anyhow::anyhow!("deferred drawing not supported")) }
+    }
+    fn diy_deferred_reveal(&mut self) -> impl Future<Output = anyhow::Result<()>> + Send {
+        async { Err(anyhow::anyhow!("deferred drawing not supported")) }
+    }
+    fn diy_deferred_discard<'a>(
+        &'a mut self,
+        _closed: bool,
+        _start: tokio::time::Instant,
+        _marks: &'a mut DeferredMarks,
+    ) -> impl Future<Output = anyhow::Result<()>> + Send + 'a {
+        async { Err(anyhow::anyhow!("deferred drawing not supported")) }
+    }
     fn send_rhythm(
         &mut self,
         plain: &ideal::Packet,
@@ -118,6 +196,7 @@ pub struct Controller<R: Radio = Ble> {
     scan_time: Duration,
     found: Mutex<Vec<R::Found>>,
     light: Mutex<Option<R::Link>>,
+    deferred: deferred::Registry,
 }
 
 /// Holds the last scan and at most one open light. Commands queue on the light's lock in
@@ -128,6 +207,7 @@ pub struct Controller<R: Radio> {
     scan_time: Duration,
     found: Mutex<Vec<R::Found>>,
     light: Mutex<Option<R::Link>>,
+    deferred: deferred::Registry,
 }
 
 #[cfg(feature = "ble")]
@@ -144,6 +224,7 @@ impl<R: Radio> Controller<R> {
             scan_time,
             found: Mutex::default(),
             light: Mutex::default(),
+            deferred: deferred::Registry::default(),
         }
     }
 
@@ -156,8 +237,19 @@ impl<R: Radio> Controller<R> {
             .map(|l| l.name().to_owned())
     }
 
+    /// Same-lock read-only identity accompanying the existing status API.
+    pub async fn transport_status(&self)->(Option<String>,Option<String>){
+        let slot=self.light.lock().await;
+        match slot.as_ref(){
+            Some(light)=>(Some(light.name().to_owned()),light.transport_stamp().map(|x|x.0)),
+            None=>(None,None),
+        }
+    }
+
     pub async fn scan_lights(&self) -> Result<Vec<String>> {
+        self.check_deferred_idle()?;
         let mut found = self.found.lock().await;
+        self.check_deferred_idle()?;
         *found = self.radio.scan(self.scan_time).await?;
         Ok(found.iter().map(|f| R::name(f).to_owned()).collect())
     }
@@ -184,6 +276,7 @@ impl<R: Radio> Controller<R> {
     }
 
     pub async fn connect(&self, name: &str) -> Result<()> {
+        self.abort_deferred_probe();
         let target = self
             .found
             .lock()
@@ -201,14 +294,32 @@ impl<R: Radio> Controller<R> {
     }
 
     pub async fn disconnect(&self) -> Result<()> {
+        self.abort_deferred_probe();
         if let Some(light) = self.light.lock().await.take() {
             light.disconnect().await?;
         }
         Ok(())
     }
 
+    fn check_deferred_idle(&self) -> Result<()> {
+        if self.deferred.active() {
+            Err(Error::ProbeConflict(
+                "manual drawing probe pending: abort or wait".into(),
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
+    async fn command_slot(&self) -> Result<MutexGuard<'_, Option<R::Link>>> {
+        self.check_deferred_idle()?;
+        let slot = self.light.lock().await;
+        self.check_deferred_idle()?;
+        Ok(slot)
+    }
+
     pub async fn info(&self) -> Result<LightInfo> {
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
         Ok(light.info().await?)
     }
@@ -232,7 +343,7 @@ impl<R: Radio> Controller<R> {
     ) -> Result<()> {
         let frame = ideal::scene_frame([parse(first)?, parse(second)?], brightness);
         let header = ideal::scene(reverse, speed, brightness);
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
         match light.send_scene(&header, &frame).await? {
             true => Ok(()),
@@ -257,7 +368,7 @@ impl<R: Radio> Controller<R> {
             .collect::<Result<Vec<_>>>()?;
         let (header, frame) = ideal::multi_color(effect, reverse, speed, &colors, brightness)
             .map_err(|e| Error::Invalid(e.to_string()))?;
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
         match light.send_scene(&header, &frame).await? {
             true => Ok(()),
@@ -284,7 +395,7 @@ impl<R: Radio> Controller<R> {
         };
         let schedule = ideal::timers(on.map(timer), off.map(timer)).map_err(invalid)?;
         {
-            let mut slot = self.light.lock().await;
+            let mut slot = self.command_slot().await?;
             let light = slot.as_mut().ok_or(Error::NotConnected)?;
             light.send_unacked(&clock).await?;
         }
@@ -319,7 +430,7 @@ impl<R: Radio> Controller<R> {
         } else {
             ideal::diy_exit(keep_drawing)
         };
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
         Ok(light.send_unacked(&packet).await?)
     }
@@ -342,20 +453,33 @@ impl<R: Radio> Controller<R> {
     }
 
     pub async fn diy_fill(&self, leds: u16, rgb: &str, brightness: u8) -> Result<String> {
-        let packet = ideal::diy_fill(leds, parse(rgb)?, brightness)
-            .map_err(|e| Error::Invalid(e.to_string()))?;
-        self.send(packet).await
+        Ok(self.diy_fill_with_receipt(leds,rgb,brightness).await?.0)
+    }
+
+    pub async fn diy_fill_with_receipt(&self, leds:u16, rgb:&str, brightness:u8)->Result<(String,Option<TransportReceipt>)>{
+        let packet=ideal::diy_fill(leds,parse(rgb)?,brightness).map_err(|e|Error::Invalid(e.to_string()))?;
+        let mut slot=self.command_slot().await?;
+        let light=slot.as_mut().ok_or(Error::NotConnected)?;
+        let before=light.transport_stamp();
+        let value=light.send(&packet).await?.ok_or_else(||Error::Device("no acknowledgement within 2s".into()))?;
+        Ok((value,transport_receipt(before,light.transport_stamp())))
     }
 
     /// Draws a whole strip in one bulk upload, one color per LED from LED 0.
     pub async fn diy_upload(&self, pixels: &[String]) -> Result<()> {
-        self.diy_animate(pixels, 2, &[]).await
+        Ok(self.diy_upload_with_receipt(pixels).await?.0)
+    }
+    pub async fn diy_upload_with_receipt(&self,pixels:&[String])->Result<((),Option<TransportReceipt>)>{
+        self.diy_animate_with_receipt(pixels,2,&[]).await
     }
 
     /// Draws a whole strip in one bulk upload with a DIY mode (0 flash, 1 breathe, 2 static) and
     /// a speed per LED, 1–100; an empty `speeds` means 100. LEDs with different speeds animate
     /// out of step.
     pub async fn diy_animate(&self, pixels: &[String], mode: u8, speeds: &[u8]) -> Result<()> {
+        Ok(self.diy_animate_with_receipt(pixels,mode,speeds).await?.0)
+    }
+    async fn diy_animate_with_receipt(&self,pixels:&[String],mode:u8,speeds:&[u8])->Result<((),Option<TransportReceipt>)>{
         let leds = u16::try_from(pixels.len())
             .map_err(|_| Error::Invalid(format!("{} LEDs is too many", pixels.len())))?;
         let mode = match mode {
@@ -382,10 +506,11 @@ impl<R: Radio> Controller<R> {
             }
         }
         let upload = ideal::diy_upload(&runs, leds).map_err(|e| Error::Invalid(e.to_string()))?;
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
+        let before=light.transport_stamp();
         match light.send_diy_upload(&upload).await? {
-            true => Ok(()),
+            true => Ok(((),transport_receipt(before,light.transport_stamp()))),
             false => Err(Error::Device(
                 "the light did not confirm the drawing".into(),
             )),
@@ -395,7 +520,7 @@ impl<R: Radio> Controller<R> {
     /// Music mode driven by the light's own microphone, with sensitivity 0–100. Turning it off
     /// restores the previous mode.
     pub async fn music(&self, on: bool, effect: u8, sensitivity: u8) -> Result<()> {
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
         if on {
             let mic = ideal::light_microphone(sensitivity, effect)
@@ -412,20 +537,20 @@ impl<R: Radio> Controller<R> {
     /// block switches the light to music mode; send one about every 120 ms, as the vendor app does.
     pub async fn music_level(&self, effect: u8, level: u8) -> Result<()> {
         let block = ideal::rhythm(effect, level).map_err(|e| Error::Invalid(e.to_string()))?;
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
         Ok(light.send_rhythm(&block).await?)
     }
 
     /// Leaves music mode (`RSTOPR`), restoring what was showing before.
     pub async fn music_stop(&self) -> Result<()> {
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
         Ok(light.send_unacked(&ideal::rhythm_stop()).await?)
     }
 
     async fn send(&self, packet: ideal::Packet) -> Result<String> {
-        let mut slot = self.light.lock().await;
+        let mut slot = self.command_slot().await?;
         let light = slot.as_mut().ok_or(Error::NotConnected)?;
         light
             .send(&packet)
@@ -762,5 +887,20 @@ mod tests {
             Err(Error::Invalid(_))
         ));
         assert!(log.lock().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod transport_receipt_tests {
+    use super::*;
+    fn stamp(link:&str,g:u64,n:u64)->Option<(String,String,u64,u64)>{Some(("opaque".into(),link.into(),g,n))}
+    #[test]
+    fn receipt_only_same_connection_generation_and_increasing_wire_count(){
+        let r=transport_receipt(stamp("a",1,10),stamp("a",1,12)).unwrap();
+        assert_eq!((r.before,r.after),(10,12));
+        assert!(transport_receipt(stamp("a",1,10),stamp("a",2,12)).is_none());
+        assert!(transport_receipt(stamp("a",1,10),stamp("b",1,12)).is_none());
+        assert!(transport_receipt(stamp("a",1,10),stamp("a",1,10)).is_none());
+        assert!(transport_receipt(None,stamp("a",1,12)).is_none());
     }
 }

@@ -57,10 +57,12 @@ def main():
     parser.add_argument('--check',action='store_true')
     parser.set_defaults(device='auto',force=False,maps_only=True)
     args=parser.parse_args()
-    root=Path('/mnt/WinD/Mus').resolve()
+    from profile_paths import LIBRARY_ROOT
+    if LIBRARY_ROOT is None:parser.error('Сначала укажи RGB_LIGHT_LIBRARY_ROOT с абсолютной папкой библиотеки')
+    root=LIBRARY_ROOT.resolve(strict=True)
     folder=args.folder.resolve(strict=True)
-    if root not in folder.parents or not folder.is_dir():
-        parser.error('Выбери папку исполнителя или альбома внутри /mnt/WinD/Mus')
+    if (folder!=root and root not in folder.parents) or not folder.is_dir():
+        parser.error('Выбери папку исполнителя или альбома внутри настроенной библиотеки')
     paths=sorted(p for p in folder.rglob('*') if p.suffix.lower()=='.flac' and
                  p.is_file() and not p.is_symlink() and folder in p.resolve().parents)
     print(folder,'· FLAC',len(paths),flush=True)

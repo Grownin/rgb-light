@@ -16,6 +16,7 @@ from pilot_kicks import schedule, style_events
 import artist_colors
 import neural_map
 import stem_light
+from color_zones import LayerEntries, ROLE_NAMES, TonePlan, TONE_NAMES
 import neural_dynamics
 from neural_reactions import Reactions, HatPairs, BassLights, ArrangementCues
 from pilot_genre import Profile
@@ -23,8 +24,11 @@ from pilot_phrases import Phrases
 from pilot_arrangement import Arrangement
 from pilot_layers import Layers, paint_layer, FAST
 from pilot_passages import Passages, paint as paint_passage
+from weak_percussion import WeakPercussion
+from catalog_effects import CatalogPlan
 
-CLOCK = Path(os.environ.get("XDG_RUNTIME_DIR",f"/run/user/{os.getuid()}"))/"rgb-light-pilot.clock"
+from profile_paths import STATE_HOME
+CLOCK = STATE_HOME/"pilot.clock"
 
 
 def player_time(uid):
@@ -153,13 +157,10 @@ class Tracker:
 
 def load_track(name):
     # Only catalog IDs are used as filenames, including selected albums.
-    uid = json.loads((ROOT/"catalog.json").read_text())[name]["id"]
-    if not re.fullmatch("[0-9a-f]{64}-[0-9]+",uid):
-        raise ValueError("ID")
-    data = json.loads(zlib.decompress((ROOT/(uid+".rgbz")).read_bytes()))
-    if data["analyzer_version"]!=VERSION or data["id"]!=uid:
-        raise ValueError("version")
-    return data
+    from catalog_index_0216 import snapshot
+    from map_io_0216 import load,validate_b
+    uid=snapshot(ROOT).row(name)["id"]
+    return validate_b(load(ROOT/(uid+".rgbz"),uid,"b"),uid,VERSION)
 
 
 class Pilot:
@@ -173,13 +174,21 @@ class Pilot:
         self.base_color = None
         self.warm_until = -1.
         self.hot = 0.
+        self.weak_percussion = None
+        self.catalog_plan = None
 
     def select(self,name):
+        self.anchor_matcher=None
         self.name = name
+        self.weak_percussion = None
+        self.catalog_plan = None
         self.neural = None
         self.ai_phrases = None
         self.reactions = None
+        self.cues = None
         self.stems = None
+        self.layer_entries = None
+        self.tone_plan = None
         self.missing_ai = False
         name = name.removeprefix(neural_map.PREFIX)
         self.hot = 0.
@@ -198,7 +207,13 @@ class Pilot:
                         self.neural.dynamics=neural_map.Dynamics(data,self.neural)
                 except (OSError,ValueError,KeyError,IndexError,TypeError,zlib.error):
                     self.missing_ai=True
-            self.tracker = Tracker(data["fingerprint"],data["half"])
+            # Exact packed shortlist has proven identical decisions on 1000
+            # actual 82-minute-map windows; ordinary tracks keep old Tracker.
+            if data.get("duration_samples",0)>1200*data.get("rate",8000):
+                from fingerprint_index_0216 import PackedTracker
+                self.tracker=PackedTracker(data["fingerprint"],data["half"])
+            else:
+                self.tracker=Tracker(data["fingerprint"],data["half"])
             self.data = data
             self.base_color,genres,tag = artist_colors.settings(name)
             self.profile = Profile(genres,tag,data)
@@ -240,6 +255,10 @@ class Pilot:
                     self.stems=stem_light.load(data["id"])
                     if self.stems:
                         self.cues=ArrangementCues(self.stems,self.neural,genre)
+                        self.layer_entries=LayerEntries(
+                            self.stems,self.neural.m["segments"],frames=data["frames"],
+                            chroma=data.get("chroma",()))
+                        self.tone_plan=TonePlan(data["frames"],self.stems)
                     self.reactions=Reactions(data,self.neural,genre)
                 if self.neural.dynamics and (genre.endswith('метал') or genre=='электроника'):
                     self.ai_phrases=neural_dynamics.Phrases(data,self.neural,genre)
@@ -251,7 +270,7 @@ class Pilot:
             self.tracker = None
             self.message = "Нет карты · Импакт"
 
-    def apply(self,pcm,f,cfg,transport,sparse_transport=0.):
+    def apply(self,pcm,f,cfg,transport,sparse_transport=0.,*,anchor=None,anchor_now=None):
         name = cfg["pilot"]
         if name!=self.name:
             self.select(name)
@@ -260,11 +279,27 @@ class Pilot:
                 f["pilot_status"] = self.message
             return
         tracker = self.tracker
-        direct = player_time(self.data["id"])
-        if direct is None:
+        direct = player_time(self.data["id"]) if anchor is None else None
+        reacquired=False
+        if anchor is not None:
+            from sync_position import AnchoredMatcher
+            if getattr(self,"anchor_matcher",None) is None:
+                self.anchor_matcher=AnchoredMatcher(tracker)
+            now=time.monotonic() if anchor_now is None else anchor_now
+            result=self.anchor_matcher.feed(pcm,anchor,now)
+            f["sync_lock"]=result.diagnostic(anchor,now)
+            if result.position is None:
+                f["pilot_status"]="Синхронизация V2 · удерживаю последний свет ("+result.reason+")"
+                if self.weak_percussion is not None:self.weak_percussion.reset()
+                return
+            position=result.position
+            reacquired=result.reacquired
+        elif direct is None:
             tracker.feed(pcm)
             if tracker.pos is None:
                 f["pilot_status"] = "Поиск позиции · Импакт"
+                if self.weak_percussion is not None:
+                    self.weak_percussion.reset()
                 return
             position = (tracker.pos+.25*tracker.phase)/100
         else:
@@ -303,10 +338,12 @@ class Pilot:
         t = round(position*100)+advance
         if t>=len(tracker.reference):
             if position>=len(tracker.reference)/100+.2:
+                if self.weak_percussion is not None:
+                    self.weak_percussion.reset()
                 return
             t=len(tracker.reference)-1
         d = self.data
-        f.update(pilot_status=("B · Плеер · " if direct is not None else "B · ")+name, position=position,
+        f.update(pilot_status=("C · Привязка V2 · " if anchor is not None else "B · Плеер · " if direct is not None else "B · ")+name, position=position,
                  sync_quality=None if direct is not None else round(tracker.confidence*100), advance=advance*10)
         if self.missing_ai:
             f["pilot_status"]+=" · Нет карты AI, Legacy"
@@ -324,7 +361,13 @@ class Pilot:
                 self.hats=HatPairs(self.neural,self.ticks,len(tracker.reference),self.profile.name)
         # Use successive playhead crossings, including when BLE latency changes.
         # Never replay a missed sequence after a seek or a stalled producer.
-        if self.cursor is None or t-self.cursor>12 or t<self.cursor-6:
+        if reacquired:
+            self.cursor=t
+            # A previously crossed kick is timing context, not a fresh hit.
+            previous=bisect_right(self.ticks,t)
+            self.last_kick=self.ticks[previous-1] if previous else None
+            self.full=False
+        elif self.cursor is None or t-self.cursor>12 or t<self.cursor-6:
             self.cursor = t-4
             self.last_kick = None
             self.full = False
@@ -369,11 +412,35 @@ class Pilot:
                 self.reactions.apply(t,f,cfg['diversity'])
                 if self.stems:
                     stem_light.apply(self.stems,t,f)
+                    if cfg.get("color_separation") and self.tone_plan:
+                        tone=self.tone_plan.at(t)
+                        if tone is not None:
+                            f["tone_band"]=tone
+                        # Read the already-chosen original reaction plan.
+                        # Never modify its rhythm, dynamics or original hue.
+                        j=bisect_right(self.reactions.starts,t)-1
+                        f["composition_kind"]=self.reactions.plan[j][2] if j>=0 else "still"
+                        f["composition_phase"]=f.get("ai_index",0)%2
+                    if cfg.get("color_separation") and self.layer_entries:
+                        layers,entrances,spectrum=self.layer_entries.sample(t)
+                        if layers:
+                            f["instrument_layers"]=layers
+                            f["instrument_entrances"]=[cue.public() for cue in entrances]
+                        if spectrum is not None:
+                            f["instrument_spectrum"]=spectrum
+                        entry=self.layer_entries.leading(entrances)
+                        if entry:
+                            f["layer_entry"]=entry
                 self.hats.apply(t,f,sparse_transport)
                 if self.bass_lights:
                     self.bass_lights.apply(t,f)
-                    self.cues.apply(t,f)
+                    if self.cues:
+                        self.cues.apply(t,f)
                 f['pilot_status']=f['pilot_status'].rsplit(' · ',1)[0]+' · '+f['ai_effect']
+                if "tone_band" in f:
+                    f["pilot_status"]+=" · "+TONE_NAMES[f["tone_band"]]
+                if f.get('layer_entry'):
+                    f['pilot_status']+=' · Вступление: '+ROLE_NAMES[f['layer_entry']]
             if f.get("native_gradient") and self.base_color:
                 if not isinstance(self.base_color,list):
                     f["gradient_variant"]=8+f["ai_index"]%2
@@ -381,6 +448,21 @@ class Pilot:
                     f["gradient_variant"]=12
                 elif self.base_color[0][1]==0:
                     f["gradient_variant"]=13
+        if (cfg.get("weak_percussion") is True and self.neural and not self.missing_ai
+                and self.stems and f.get("direct_fill")):
+            if self.weak_percussion is None:
+                self.weak_percussion=WeakPercussion(d,self.neural,self.stems)
+            cue=self.weak_percussion.view(t,position)
+            if cue:
+                f["weak_mix_texture"]=cue
+        elif self.weak_percussion is not None:
+            self.weak_percussion.reset()
+        if (cfg.get("catalog_effect","off")!="off" and self.neural and not self.missing_ai):
+            if self.catalog_plan is None:
+                self.catalog_plan=CatalogPlan(self.neural,self.stems,self.layer_entries)
+            cue=self.catalog_plan.at(t)
+            if cue:
+                f["catalog_cue"]=cue
         row = d["frames"][t//2]
         if row[3]<145 and not hit:
             return

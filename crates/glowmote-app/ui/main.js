@@ -992,7 +992,7 @@ $("wb-reset").addEventListener("click", () => {
 $("scan").addEventListener("click", scan);
 $("disconnect").addEventListener("click", disconnect);
 // Low-output defaults for this USB garland only. A previously saved layout wins.
-if (location.origin === "http://127.0.0.1:8485") {
+if (location.origin === "http://127.0.0.1:8815") {
   for (const id of ["brightness", "scene-brightness", "diy-brightness"]) {
     $(id).max = "3";
     $(id).value = "2";

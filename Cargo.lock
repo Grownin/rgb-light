@@ -1564,6 +1564,7 @@ dependencies = [
  "btleplug",
  "futures",
  "glowmote-core",
+ "sha2",
  "tokio",
  "uuid",
 ]

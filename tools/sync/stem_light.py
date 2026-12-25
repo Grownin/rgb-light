@@ -71,7 +71,8 @@ def build(uid,folder):
 def load(uid):
     try:
         path=directory(uid)
-        data=json.loads(zlib.decompress((path/'light.z').read_bytes()))
+        from map_io_0216 import load as load_map
+        data=load_map(path/'light.z',uid,'light')
         rows=data['frames']
         if (data['version']==VERSION and data['id']==uid and (path/'light.z').is_file()
                 and len(rows)==(int(uid.split('-')[1])+159)//160 and

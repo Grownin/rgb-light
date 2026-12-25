@@ -2,7 +2,7 @@
 # Explicit selection only. No global package installation or driver changes.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-root="$HOME/.local/share/rgb-light/neural"
+root="${RGB_LIGHT_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/rgb-light-0.2.24}/neural"
 mkdir -p "$root"
 export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1
 export HF_HUB_DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -75,8 +75,8 @@ case "${1:-menu}" in
     menu 2>&1 | tee "$root/last-run.log" ;;
   check) shift; /usr/bin/python3 neural_analyze.py --check "$@" ;;
   install) case "${2:-cu128}" in cpu|cu128) setup_analysis "${2:-cu128}";; *) exit 2;; esac ;;
-  gpu-four) "$py" gpu_four.py ;;
-  four) shift; "$py" batch_four.py ;;
+  gpu-four) shift; "$py" gpu_four.py "$@" ;;
+  four) shift; "$py" batch_four.py "$@" ;;
   folder) shift; nice -n 12 "$py" selected_album.py "$@" ;;
   analyze) shift; "$py" neural_analyze.py "$@" ;;
   *) echo 'neural.sh [menu|check 1 5|install cpu|install cu128|analyze 1 5]'; exit 2;;

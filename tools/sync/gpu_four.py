@@ -11,12 +11,21 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from neural_map import HOME
+
+def selected_groups():
+    import sys
+    groups=sys.argv[1:]
+    if not groups or any(Path(g).name!=g or g in (".","..") for g in groups):
+        raise ValueError("Supply explicit artist folder names as arguments")
+    return groups
 from selected_album import add
 
 def paths():
-    root=Path('/mnt/WinD/Mus')
+    from profile_paths import LIBRARY_ROOT
+    if LIBRARY_ROOT is None:raise RuntimeError('Set RGB_LIGHT_LIBRARY_ROOT')
+    root=LIBRARY_ROOT.resolve(strict=True)
     lists=[]
-    for group in ('Radiohead','65daysofstatic','Electric Wizard','advantage lucy'):
+    for group in selected_groups():
         folder=root/group
         if not folder.is_dir():
             raise RuntimeError(f'Нет папки {folder}')

@@ -9,6 +9,7 @@ from music_engine import DT
 from pilot_forms import NAMES
 from neural_map import PREFIX
 from music_follow import AUTO
+from catalog_effects import MODES as CATALOG_MODES
 
 from music_rhythm import FLASH_INTERVAL, ZONES, Rhythm
 LIMIT = 3
@@ -98,21 +99,25 @@ SCENES = {
     "Пик": ("Спектр", .94, (Layer(peak, .065, .42), Layer(comet), Layer(gradient),
                            Layer(sparks, .045, .24, .8, -1, "Контраст"))),
 }
-DEFAULTS = dict(pilot="A · Импакт", mode="Авто", scene="Орбита", genre="Поп", palette="По сцене",
+DEFAULTS = dict(persistent_ack_timing=False,native_accent_beta=False,extra_smoothing=False,sync_lock_v2=False,instrument_reaction=False, primary_reaction=False, bass_wave=False, quiet_fade=False, calm_smooth=False, arrangement_6s=False, spatial_dwell=False, scheduler_v2=True, weak_percussion=False, room_effects=False, catalog_effect='off', color_separation=True, pilot="A · Импакт", mode="Авто", scene="Орбита", genre="Поп", palette="По сцене",
                 hue="Тональность", sensitivity=50, diversity=65, speed=65,
                 saturation=95, offset=0, blink="Мягкий ритм", red=80)
-CHOICES = dict(pilot=(DEFAULTS["pilot"], AUTO, *NAMES, *(PREFIX+n for n in NAMES)), blink=("Мягкий ритм", "Только цвет", "По зонам", "Вся лента", "Плавно"),
+CHOICES = dict(catalog_effect=tuple(CATALOG_MODES), pilot=(DEFAULTS["pilot"], AUTO, *NAMES, *(PREFIX+n for n in NAMES)), blink=("Мягкий ритм", "Только цвет", "По зонам", "Вся лента", "Плавно"),
                mode=("Авто", "Фиксированная сцена", "Рандом"), scene=tuple(SCENES),
                genre=tuple(GENRES), palette=("По сцене", *SCHEMES), hue=("Тональность", "Время"))
 
 
-def settings(data, previous=None):
-    if not isinstance(data, dict) or data.keys() - DEFAULTS.keys():
+def settings(data, previous=None, *, pilot_choices=None):
+    if not isinstance(data, dict) or data.keys() - (DEFAULTS.keys() | {"history_ack_recording","optional_conflict_rank","same_wire_creative","strict_c_priority"}):
         raise ValueError("Неверные настройки музыки")
     for key, value in data.items():
         low, high = (-240, 480) if key == "offset" else (0, 100)
-        if key in CHOICES:
-            if value not in CHOICES[key]:
+        if key in ("strict_c_priority","same_wire_creative","optional_conflict_rank","history_ack_recording","persistent_ack_timing","native_accent_beta","color_separation","scheduler_v2","weak_percussion","room_effects","instrument_reaction","primary_reaction","bass_wave","quiet_fade","calm_smooth","arrangement_6s","spatial_dwell","sync_lock_v2","extra_smoothing"):
+            if type(value) is not bool:
+                raise ValueError("Нужен переключатель: " + key)
+        elif key in CHOICES:
+            allowed = pilot_choices if key == "pilot" and pilot_choices is not None else CHOICES[key]
+            if value not in allowed:
                 raise ValueError("Нет такого варианта " + key)
         elif type(value) is not int or not low <= value <= high:
             raise ValueError("Вне диапазона " + key)

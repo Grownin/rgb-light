@@ -45,7 +45,8 @@ def validate(m,uid,duration):
 
 def load(data):
     uid=data['id']
-    raw=json.loads(zlib.decompress(filename(uid).read_bytes()))
+    from map_io_0216 import load as load_map
+    raw=load_map(filename(uid),uid,'c')
     return Score(validate(raw,uid,data['duration_samples']/data['rate']))
 
 

@@ -1,0 +1,190 @@
+<details id="sync-palette-test" class="terminal-calibration-card" data-calibration-card>
+  <summary><strong>01 · Цвета</strong><span>Отправить цвет и записать, что видно</span></summary>
+  <p class="hint">Выбери цвет, покажи его и запиши наблюдение. Контроллер может коротко мигнуть при смене рисунка.</p>
+  <label class="row">Пара цветов
+    <select id="sync-palette-pair">
+      <option value="red-green">1. Красный / зелёный</option>
+      <option value="green-blue">2. Зелёный / синий</option>
+      <option value="blue-red">3. Синий / красный</option>
+      <option value="amber-teal">4. Янтарный / бирюзовый</option>
+      <option value="teal-violet">5. Бирюзовый / фиолетовый</option>
+      <option value="violet-amber">6. Фиолетовый / янтарный</option>
+      <option value="pale-blue">7. Почти белый / синий</option>
+      <option value="pale-amber">8. Почти белый / янтарный</option>
+      <option value="control-teal">Контроль · бирюзовый / почти белый</option>
+      <option value="control-blue">Контроль · голубой / почти белый</option>
+      <option value="control-cool">Контроль · зелёно-бирюзовый / холодный</option>
+    </select>
+  </label>
+  <label class="row">Уровень теста
+    <select id="sync-palette-level"><option value="2">2%</option><option value="3">3%</option></select>
+  </label>
+  <div class="sync-test">
+    <button data-palette-view="gradient" type="button">Два края · вся лента</button>
+    <button data-palette-view="a" type="button">Заливка A</button>
+    <button data-palette-view="b" type="button">Заливка B</button>
+  </div>
+  <p class="hint">Заливка и градиент могут выглядеть по-разному. Названия цветов — цифровые RGB.</p>
+  <p class="hint" id="sync-palette-status" aria-live="polite">Тест ещё не запущен.</p>
+  <h4>Отправлено слева · что я вижу справа</h4>
+  <p class="hint">Для одного цвета нажми «Заливка A» или «Заливка B». Слева будет точный код и его условный экранный цвет с усилением. Справа подбери глазами то, что видишь на ленте, или напиши оттенок словами. Яркость экрана не моделирует свет ленты.</p>
+  <form id="sync-optical-form" hidden>
+    <p class="hint" id="sync-optical-source"></p>
+    <div class="sync-pair" id="sync-optical-row-a">
+      <div>
+        <strong id="sync-optical-left-label-a">Код A · отправлено</strong>
+        <div id="sync-optical-nominal-a" class="sync-preview-bar" aria-hidden="true"></div>
+        <p class="hint" id="sync-optical-code-a"></p>
+      </div>
+      <div>
+        <strong id="sync-optical-right-label-a">Цвет A · что я вижу</strong>
+        <label class="row">Подобрать оттенок <input id="sync-optical-color-a" type="color" value="#808080" aria-label="Как выглядит оттенок A"></label>
+        <label class="hint"><input id="sync-optical-use-a" type="checkbox"> Запомнить выбранный цвет</label>
+        <label class="row">Описание <input id="sync-optical-name-a" type="text" maxlength="64" placeholder="Например, тусклый бирюзовый"></label>
+        <p class="hint" id="sync-optical-observed-a">Цвет ещё не отмечен.</p>
+      </div>
+    </div>
+    <div class="sync-pair" id="sync-optical-row-b">
+      <div>
+        <strong id="sync-optical-left-label-b">Код B · отправлено</strong>
+        <div id="sync-optical-nominal-b" class="sync-preview-bar" aria-hidden="true"></div>
+        <p class="hint" id="sync-optical-code-b"></p>
+      </div>
+      <div>
+        <strong id="sync-optical-right-label-b">Цвет B · что я вижу</strong>
+        <label class="row">Подобрать оттенок <input id="sync-optical-color-b" type="color" value="#808080" aria-label="Как выглядит оттенок B"></label>
+        <label class="hint"><input id="sync-optical-use-b" type="checkbox"> Запомнить выбранный цвет</label>
+        <label class="row">Описание <input id="sync-optical-name-b" type="text" maxlength="64" placeholder="Например, тусклый бирюзовый"></label>
+        <p class="hint" id="sync-optical-observed-b">Цвет ещё не отмечен.</p>
+      </div>
+    </div>
+    <label class="row"><span id="sync-optical-rating-label">Насколько различимы края?</span>
+      <select id="sync-optical-rating">
+        <option value="unrated">Без оценки</option><option value="yes">Да</option>
+        <option value="weak">Слабо</option><option value="no">Нет</option>
+      </select>
+    </label>
+    <button id="sync-optical-save" type="submit" disabled>Сохранить / обновить наблюдение</button>
+    <p class="hint">Сохранение, выбор оттенка и смена оценки не отправляют команды на ленту.</p>
+  </form>
+  <p class="hint" id="sync-optical-status" role="status"></p>
+  <details>
+    <summary>Сохранённые наблюдения · скопировать для обсуждения</summary>
+    <label>Список наблюдений
+      <textarea id="sync-optical-report" rows="7" readonly aria-label="Копируемый список наблюдений">Загружаю…</textarea>
+    </label>
+    <div class="sync-pair">
+      <button id="sync-optical-copy" type="button">Скопировать список</button>
+      <button id="sync-optical-clear" type="button" disabled>Удалить выбранную запись</button>
+    </div>
+    <label class="row">Запись для удаления <select id="sync-optical-records"><option value="">Выбрать…</option></select></label>
+  </details>
+</details>
+<details id="sync-transport-test" class="terminal-calibration-card" data-calibration-card>
+  <summary><strong>03 · Скорость Bluetooth</strong><span>Заливка, участки и время возврата</span></summary>
+  <p class="hint">После «Стоп» и ручного подключения нажми одну кнопку. Каждый клик показывает один неподвижный рисунок на всех 200 LED; между ACK и следующим образцом не меньше 1,25 с. Оттенки #010201 / #010102. Заливка передаёт 2%; bulk не передаёт процент, только низкие RGB-коды. Это задержка ответа контроллера, не измерение света. При смене рисунка возможна короткая вспышка самого контроллера.</p>
+  <div class="sync-test">
+    <button id="sync-speed-test-fill" type="button">Заливка</button>
+    <label>Участки <select id="sync-speed-test-runs">
+      <option value="2">2 · по 100 LED</option><option value="3">3</option><option value="6">6</option>
+      <option value="12">12</option><option value="14">14 · 1 пакет</option>
+      <option value="15">15 · 2 пакета</option><option value="28">28 · 2 пакета</option>
+    </select></label>
+    <button id="sync-speed-test-run" type="button">Показать участки</button>
+    <button id="sync-speed-test-recover" type="button" disabled>Вернуть заливку после bulk</button>
+    <button id="sync-speed-test-refresh" type="button">Обновить сводку</button>
+  </div>
+  <p class="hint">Для замера возврата покажи участки, подожди ≥1,25 с и нажми «Вернуть заливку»; отдельно видны пауза и задержка заливки. Это не быстрый возврат в музыке. При закрытии панели новых команд нет, текущий свет остаётся. Ориентир: ≥20 свежих ACK каждого типа в нескольких запусках; старше 12 часов не учитываются.</p>
+  <p class="hint" id="sync-speed-test-status" aria-live="polite">Нет команды. Автоматической очереди нет.</p>
+  <div id="sync-speed-test-results" class="stack"></div>
+</details>
+<script src="/palette-test.js" defer></script>
+<details id="sync-controller-probe" class="terminal-calibration-card" data-calibration-card>
+  <summary><strong>04 · Контроллер</strong><span>Удар, новые формы, одиночные диоды и возврат</span></summary>
+  <p class="hint">Стоп → связь → база. Между командами ≥1,25 с. Выбор вкладки ничего не отправляет.</p>
+  <div class="terminal-probe-toolbar">
+    <button id="sync-controller-baseline" type="button">База 100/100</button>
+    <button id="sync-controller-abort" type="button" disabled>Отменить</button>
+    <button id="sync-controller-refresh" type="button">Обновить</button>
+  </div>
+  <p class="hint">База: две половины по 100 LED.</p>
+  <p id="sync-controller-controls-state" class="hint" aria-live="polite">Открой панель после ручного подключения.</p>
+  <p id="sync-controller-status" class="hint" aria-live="polite">Команда не отправлена.</p>
+  <nav class="terminal-probe-nav" aria-label="Пробы контроллера">
+    <button type="button" data-probe-tab="accent" aria-pressed="true" aria-controls="controller-accent-page">Удар</button>
+    <button type="button" data-probe-tab="zones" aria-pressed="false" aria-controls="controller-zones-page">Зоны</button>
+    <button type="button" data-probe-tab="pixel" aria-pressed="false" aria-controls="controller-pixel-page">Точки</button>
+    <button type="button" data-probe-tab="native" aria-pressed="false" aria-controls="controller-native-page">Стиль / DIY</button>
+  </nav>
+  <section class="terminal-probe-page" id="controller-accent-page" data-probe-page="accent">
+  <section class="stack">
+    <h3>Удар завершает рисунок</h3>
+    <p class="hint">1. Покажи базу сверху. 2. Выбери момент карты и поставь галочку. 3. Нажми кнопку один раз.</p>
+    <label>Реальный рассчитанный момент <select id="sync-controller-accent-choice" disabled></select></label>
+    <p class="hint" id="sync-controller-accent-info">План не загружен.</p>
+    <label class="row"><input id="sync-controller-accent-consent" type="checkbox" disabled> Вижу свежую базу. Согласен на одну пробу с темным завершением.</label>
+    <button id="sync-controller-accent-run" class="primary" type="button" disabled>Удар завершает рисунок · показать</button>
+    <label class="row"><input id="sync-controller-short-consent" type="checkbox" disabled> Вижу свежую базу. Согласен на одну отдельную короткую пробу 500 мс.</label>
+    <button id="sync-controller-short-run" type="button" disabled>Короткая калибровка · одна проба 500 мс</button>
+    <p class="hint">Музыка не запускается, повторов нет. Отметка после короткой пробы разрешает экспериментальный режим только при одном ожидаемом тёмном завершении без лишнего эффекта. ACK сам по себе не разрешает режим.</p>
+    <p class="hint">Один движущийся рисунок → неподвижный тёмный цвет, 3%, один раз. Музыка не запускается. Отмена исключает тёмный удар и возвращает известный статический цвет после паузы.</p>
+  </section>
+  </section>
+  <section class="terminal-probe-page" id="controller-zones-page" data-probe-page="zones" hidden>
+    <h3>Рисунок с паузой 2 с</h3>
+    <p class="hint">Покажи базу, подтверди две половины и выбери, сколько зон должно появиться после паузы. Для следующей пробы снова нужна база.</p>
+  <label class="row"><input id="sync-controller-seen-baseline" type="checkbox" disabled> Вижу две половины 100/100; готов к пробе с паузой</label>
+    <div class="terminal-zone-buttons">
+    <button id="sync-controller-deferred" type="button" disabled>2 зоны</button>
+    <button id="sync-controller-deferred-3" type="button" disabled>3 зоны</button>
+    <button id="sync-controller-deferred-6" type="button" disabled>6 зон</button>
+    <button id="sync-controller-deferred-12" type="button" disabled>12 зон</button>
+    </div>
+    <p class="hint">Смотри, не сменился ли старый рисунок раньше. Закрытие вкладки не отменяет принятую пробу.</p>
+  </section>
+  <section class="terminal-probe-page" id="controller-pixel-page" data-probe-page="pixel" hidden>
+    <h3>Изменить один диод</h3>
+  <div class="sync-test">
+    <label>Точка <select id="sync-controller-target"></select></label>
+    <button id="sync-controller-pixel" type="button" disabled>Изменить один LED</button>
+  </div>
+  <p class="hint">Точки рядом с границей стола. Для трёх соседних LED нужно три отдельных клика; ни один не меняется автоматически.</p>
+  </section>
+  <section class="terminal-probe-page" id="controller-native-page" data-probe-page="native" hidden>
+    <h3>1 · Показать стиль</h3>
+  <div class="sync-test">
+    <label>Стиль SGLS <select id="sync-controller-style">
+      <option value="0">0 · однотонный контроль</option>
+      <option value="1">1 · бегущий участок</option>
+      <option value="2">2 · накопление точек</option>
+      <option value="3">3 · метеор</option>
+      <option value="4">4 · волна</option>
+      <option value="5">5 · разреженная дорожка</option>
+      <option value="6">6 · бегущая точка</option>
+      <option value="7">7 · сдвигающийся участок</option>
+    </select></label>
+    <button id="sync-controller-native" type="button" disabled>Показать стиль</button>
+    <button id="sync-controller-static" type="button" disabled>Остановить стиль · SGLS 0</button>
+  </div>
+  <label class="row"><input id="sync-controller-motion-ok" type="checkbox" disabled> Готов к выбранному движущемуся стилю 1–7</label>
+  <p class="hint">Стили 1–7 движутся на малой скорости, 8 и 9 отключены. Отправляются низкие #040300 / #040003; различимость и геометрия конкретной ленты не проверены. Для остановки стиля нажми «Остановить стиль · SGLS 0» или покажи базу.</p>
+    <div class="terminal-probe-divider"></div>
+    <h3>2 · Измерить возврат (DIY)</h3>
+  <div class="sync-test">
+    <label class="row"><input id="sync-controller-return-motion" type="checkbox" disabled> Вижу движение стиля 1 или 7 после свежей базы</label>
+    <button id="sync-controller-native-return" type="button" disabled>Измерить переход SGLS → DIY</button>
+  </div>
+  <p class="hint">Сначала покажи стиль 1 или 7 и подтверди движение. Эта другая команда измеряет переход к неподвижной DIY-заливке. Отметь, исчезло ли движение без рывка.</p>
+  </section>
+  <div class="terminal-probe-observation">
+    <strong>Что видно после команды?</strong>
+  <div class="sync-test">
+    <button id="sync-controller-match" type="button" disabled>Как описано</button>
+    <button id="sync-controller-same" type="button" disabled>Без изменений</button>
+    <button id="sync-controller-other" type="button" disabled>Иначе</button>
+  </div>
+  <p class="hint" id="sync-controller-observation">Отметки пишутся в журнал отдельно от ACK и не меняют свет.</p>
+  </div>
+  <details class="terminal-probe-journal"><summary>Все последние результаты / Journal</summary><div class="stack" id="sync-controller-history"></div></details>
+</details>
+<script src="/controller-probe.js" defer></script>

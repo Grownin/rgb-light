@@ -4,3 +4,5 @@ pub mod color;
 pub mod ideal;
 
 pub use color::Rgb;
+
+pub mod static_drawing;

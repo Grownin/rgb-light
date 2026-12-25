@@ -121,6 +121,33 @@ pub fn effect(
     ))
 }
 
+/// Recognize only the already observed fixed manual native styles.
+/// Finite existing dark DIY codes and the known static cancellation color.
+/// Browser/host cannot supply arbitrary RGB data to the audition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CueReturn { Base, DarkBlue, DarkGreen }
+impl CueReturn {
+    pub fn from_dark(choice: u8) -> Option<Self> {
+        match choice { 0 => Some(Self::DarkBlue), 1 => Some(Self::DarkGreen), _ => None }
+    }
+    pub fn rgb(self) -> Rgb {
+        match self {
+            Self::Base => Rgb::new(1, 2, 1),
+            Self::DarkBlue => Rgb::new(0, 0, 1),
+            Self::DarkGreen => Rgb::new(0, 1, 0),
+        }
+    }
+    pub fn hex(self) -> &'static str {
+        match self { Self::Base => "#010201", Self::DarkBlue => "#000001", Self::DarkGreen => "#000100" }
+    }
+}
+pub fn native_return_probe_style(packet: &Packet) -> Option<u8> {
+    [1, 7].into_iter().find(|&mode| {
+        effect(mode, false, 5, [Rgb::new(134, 100, 0), Rgb::new(134, 0, 100)], 3)
+            .is_ok_and(|known| &known == packet)
+    })
+}
+
 fn sgls(mode: u8, reversed: bool, speed: u8, [c1, c2]: [Rgb; 2]) -> Packet {
     // fixed 100 in byte 7 and saturation 0x32, as captured
     tagged(
@@ -145,6 +172,18 @@ fn sgls(mode: u8, reversed: bool, speed: u8, [c1, c2]: [Rgb; 2]) -> Packet {
 mod effect_tests {
     use super::*;
     use hex_literal::hex;
+
+    #[test]
+    fn native_return_only_fixed_observed_styles() {
+        let colors = [Rgb::new(134, 100, 0), Rgb::new(134, 0, 100)];
+        for mode in 0..EFFECT_COUNT {
+            assert_eq!(native_return_probe_style(&effect(mode, false, 5, colors, 3).unwrap()),
+                if matches!(mode, 1 | 7) { Some(mode) } else { None });
+        }
+        assert_eq!(native_return_probe_style(&effect(1, false, 6, colors, 3).unwrap()), None);
+        assert_eq!(native_return_probe_style(&effect(1, true, 5, colors, 3).unwrap()), None);
+        assert_eq!(native_return_probe_style(&effect(1, false, 5, colors, 2).unwrap()), None);
+    }
 
     const RED: Rgb = Rgb::new(0xff, 0, 0);
     const GREEN: Rgb = Rgb::new(0, 0xff, 0);

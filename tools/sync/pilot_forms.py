@@ -2,9 +2,10 @@
 import csv
 from pathlib import Path
 
-ROOT = Path.home()/".local/share/rgb-light/pilot"
-NAMES = ("Monolith", "Supermoon", "Paegan Love Song", "Eat You Alive", "Street Spirit (Fade Out)",
-         "Fillip", "Cosmos", "Clone")
+from profile_paths import DATA_HOME
+ROOT = DATA_HOME/"pilot"
+# Legacy manual-index forms start empty; normal Auto mode reads the local catalog.
+NAMES = ()
 
 
 def forms(root=ROOT):
@@ -16,8 +17,8 @@ def forms(root=ROOT):
             for name in NAMES:
                 for mode in ("A — Импакт", "B — Пилот"):
                     w.writerow([name, mode] + [""]*6)
-    for i in (0,2,3):
-        path = root/(NAMES[i]+".txt")
+    for name in NAMES:
+        path = root/(name+".txt")
         if not path.exists():
             path.write_text("""# Секунды от начала или М:СС.ммм. Ставь метки независимо от света.
 # В каждом отрезке укажи все доли подряд, включая слабые. Не размечай паузы как биты.

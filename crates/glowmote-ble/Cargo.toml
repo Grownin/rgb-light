@@ -10,6 +10,7 @@ futures = "0.3.34"
 glowmote-core = { path = "../glowmote-core" }
 tokio = { version = "1.54.1", features = ["time"] }
 uuid = "1.29.0"
+sha2 = "0.10"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 btleplug = "0.13.5"

@@ -34,6 +34,19 @@ struct Cli {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    let private_probe = match std::env::var(glowmote_proxy::deferred_probe::TOKEN_ENV) {
+        Ok(token)
+            if cli.listen.ip().is_loopback()
+                && glowmote_proxy::deferred_probe::valid_token(&token) =>
+        {
+            Some(token)
+        }
+        Ok(_) => {
+            anyhow::bail!("private drawing probe needs a loopback address and a valid capability")
+        }
+        Err(std::env::VarError::NotPresent) => None,
+        Err(_) => anyhow::bail!("invalid private drawing probe environment"),
+    };
     let controller = Arc::new(Controller::new(Duration::from_secs(cli.scan_secs)));
     let defs = match &cli.actions {
         Some(path) => {
@@ -57,11 +70,40 @@ async fn main() -> Result<()> {
 
     let listener = tokio::net::TcpListener::bind(cli.listen).await?;
     eprintln!("serving on http://{}", listener.local_addr()?);
-    axum::serve(listener, glowmote_proxy::app(controller.clone(), actions))
-        .with_graceful_shutdown(async {
-            tokio::signal::ctrl_c().await.ok();
+    let mut app = glowmote_proxy::app(controller.clone(), actions);
+    if let Some(token) = private_probe {
+        app = app.merge(glowmote_proxy::deferred_probe::router(
+            controller.clone(),
+            token.clone(),
+        ));
+        if std::env::var("GLOWMOTE_TIMED_DEFERRED_ENABLE").as_deref() == Ok("1") {
+            app = app.merge(glowmote_proxy::deferred_probe::timed_router(
+                controller.clone(),
+                token,
+            ));
+        }
+    }
+    let shutdown_ctl = controller.clone();
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            shutdown_ctl.abort_deferred_probe();
         })
         .await?;
     controller.disconnect().await?;
     Ok(())
+}
+
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    if let Ok(mut sigterm) =
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = sigterm.recv() => {}
+        }
+        return;
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }

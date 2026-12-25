@@ -2,6 +2,7 @@
 //! JSON, plus the app's UI with a shim that routes its Tauri calls here.
 
 pub mod actions;
+pub mod deferred_probe;
 
 use std::sync::{Arc, LazyLock};
 
@@ -76,7 +77,7 @@ impl From<Error> for ApiError {
         let status = match e {
             Error::Invalid(_) => StatusCode::BAD_REQUEST,
             Error::NotFound(_) => StatusCode::NOT_FOUND,
-            Error::NotConnected => StatusCode::CONFLICT,
+            Error::NotConnected | Error::ProbeConflict(_) => StatusCode::CONFLICT,
             Error::Device(_) => StatusCode::BAD_GATEWAY,
         };
         Self(status, e.to_string())
@@ -214,7 +215,10 @@ struct Level {
 }
 
 async fn status<R: Radio>(State(c): Ctl<R>) -> Reply {
-    Ok(Json(json!({ "ok": c.status().await })))
+    let (name,identity)=c.transport_status().await;
+    let mut result=json!({"ok":name});
+    if let Some(id)=identity{result["transport_identity"]=json!(id);}
+    Ok(Json(result))
 }
 
 /// The UI's `invoke("status")` arrives as a POST like every other command.
@@ -262,11 +266,17 @@ async fn diy_pixel<R: Radio>(State(c): Ctl<R>, Args(a): Args<Pixel>) -> Reply {
 }
 
 async fn diy_fill<R: Radio>(State(c): Ctl<R>, Args(a): Args<Fill>) -> Reply {
-    reply(c.diy_fill(a.leds, &a.rgb, a.brightness).await)
+    let (value,receipt)=c.diy_fill_with_receipt(a.leds,&a.rgb,a.brightness).await?;
+    let mut result=json!({"ok":value});
+    if let Some(r)=receipt{result["transport_receipt"]=json!(r);}
+    Ok(Json(result))
 }
 
 async fn diy_upload<R: Radio>(State(c): Ctl<R>, Args(a): Args<Upload>) -> Reply {
-    reply(c.diy_upload(&a.pixels).await)
+    let (value,receipt)=c.diy_upload_with_receipt(&a.pixels).await?;
+    let mut result=json!({"ok":value});
+    if let Some(r)=receipt{result["transport_receipt"]=json!(r);}
+    Ok(Json(result))
 }
 
 async fn diy_animate<R: Radio>(State(c): Ctl<R>, Args(a): Args<Animate>) -> Reply {
@@ -471,7 +481,7 @@ mod tests {
         let shim = html.find("tauri-shim.js").unwrap();
         assert!(shim < html.find("main.js").unwrap());
         assert!(html.contains("id=\"pc-sync\""));
-        assert!(html.contains("src=\"sync.js\""));
+        assert!(html.contains("src=\"/sync.js\""));
 
         for (path, mime) in [
             ("/tauri-shim.js", "text/javascript"),

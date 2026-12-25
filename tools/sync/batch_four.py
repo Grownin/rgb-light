@@ -9,6 +9,13 @@ from selected_album import add
 from neural_map import HOME,filename
 import stem_light
 
+def selected_groups():
+    import sys
+    groups=sys.argv[1:]
+    if not groups or any(Path(g).name!=g or g in (".","..") for g in groups):
+        raise ValueError("Supply explicit artist folder names as arguments")
+    return groups
+
 def work(path):
     if (HOME/'STOP').exists() or shutil.disk_usage(HOME).free<8*2**30:
         return 'paused'
@@ -26,8 +33,10 @@ def work(path):
         return 'error'
 
 if __name__=='__main__':
-    root=Path('/mnt/WinD/Mus')
-    groups=['Radiohead','65daysofstatic','Electric Wizard','advantage lucy']
+    from profile_paths import LIBRARY_ROOT
+    if LIBRARY_ROOT is None:raise RuntimeError('Set RGB_LIGHT_LIBRARY_ROOT')
+    root=LIBRARY_ROOT.resolve(strict=True)
+    groups=selected_groups()
     lists=[sorted(p for p in (root/g).rglob('*') if p.is_file() and p.suffix.lower()=='.flac' and not p.is_symlink()) for g in groups]
     paths=[p for row in zip_longest(*lists) for p in row if p]
     with (HOME/'analysis.lock').open('a') as lock:

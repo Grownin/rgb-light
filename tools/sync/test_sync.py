@@ -179,12 +179,33 @@ class Web(unittest.TestCase):
     def test_html_and_panel(self):
         status, data = self.request()
         self.assertEqual(status, 200)
-        self.assertIn(b"Glowmote", data)
+        self.assertIn(b'id="pc-sync"', data)
+        self.assertIn(b'id="panel-diy"', data)
+        self.assertIn(b'/tauri-shim.js',data)
+        self.assertLess(data.index(b'/tauri-shim.js'),data.index(b'/main.js'))
+        code,bridge=self.request("/tauri-shim.js")
+        self.assertEqual(code,200)
+        self.assertIn(b"window.__TAURI__",bridge)
         page = self.request("/", preview=True)[1]
-        self.assertIn(b'src="sync.js"', page)
+        self.assertIn(b'src="/sync.js"', page)
         self.assertIn("Музыка".encode(), page)
         self.assertIn(b"/__sync/", self.request("/sync.js", preview=True)[1])
         self.assertNotIn(b'main.js', page)
+        self.assertNotIn(b'tauri-shim.js', page)
+        self.assertEqual(self.request("/tauri-shim.js",preview=True)[0],404)
+
+    def test_full_local_terminal_panel_keeps_firmware_controls_and_css(self):
+        old=b'<html><body><p>Original firmware controls</p><section id="pc-sync" hidden><div id="sync-swatch"></div></section></body></html>'
+        with patch.object(FakeGlowmote,"request",return_value=(200,"text/html",old)):
+            code,page=self.request()
+        self.assertEqual(code,200)
+        self.assertNotIn(b'Original firmware controls',page)
+        self.assertIn(b'id="panel-diy"',page)
+        self.assertIn(b'id="panel-scenes"',page)
+        self.assertIn(b'id="sync-composition-swatch"',page)
+        self.assertIn(b'id="sync-color-separation"',page)
+        self.assertEqual(page.count(b'id="sync-swatch"'),1)
+        self.assertIn(b'.sync-preview-bar',self.request("/style.css")[1])
 
     def test_preview(self):
         self.assertTrue(json.loads(self.request("/__sync/state", preview=True)[1])["preview"])

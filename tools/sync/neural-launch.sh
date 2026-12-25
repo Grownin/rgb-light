@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 set -eu
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-root="$HOME/.local/share/rgb-light/neural"
+root="${RGB_LIGHT_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/rgb-light-0.2.24}/neural"
 mkdir -p "$root"
 exec 2>>"$root/launch.log"
 printf '%s — запуск RGB Light AI\n' "$(date -Is)" >&2

@@ -12,6 +12,10 @@ use uuid::Uuid;
 
 use crate::{Found, Notifications};
 
+// Android peripheral identity persistence has not been verified by this
+// desktop feature. Fail closed rather than equating display names.
+pub(crate) fn transport_fingerprint(_peripheral: &Peripheral) -> Option<String> { None }
+
 /// How long to wait for `tauri-plugin-blec` to initialize blec once the app is ready.
 const INIT_TIMEOUT: Duration = Duration::from_secs(10);
 /// ATT header bytes that a write must fit next to its payload within the MTU.

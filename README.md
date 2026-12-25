@@ -2,28 +2,27 @@
 
 Проект основан на [Glowmote](https://github.com/KyleJamesWalker/glowmote) и распространяется с исходной лицензией MIT.
 
-## Быстрый запуск в CachyOS с Hyprland
+## RGB Light 0.2.24 · Linux beta
 
-Выполните команды из корня репозитория. Для BLE запустите Bluetooth. Для захвата звука нужен PipeWire с pipewire-pulse.
+Компактная панель для музыки и экрана: «Музыка», «Настройки» и «Ещё». Тесты, карта комнаты и диагностика находятся в дополнительных разделах. Основа проекта — Glowmote (MIT). Музыкальный режим использует заранее подготовленные локальные карты C; дополнительные 6-дорожечные признаки опциональны. Личная библиотека, карты, журналы, калибровки и модели не входят в репозиторий.
 
-```bash
-sudo pacman -S --needed rust base-devel dbus bluez python python-dbus python-gobject gtk4 webkitgtk-6.0 grim libpulse ffmpeg python-numpy python-scipy
-python tools/scan_ble.py
-./start-sync.sh --preview
+### Начало работы
+
+На Linux нужны Python 3, PipeWire с совместимостью PulseAudio (`parec`), Gio/PyGObject для Music CLI/MPRIS, Rust/Cargo, BlueZ и D-Bus. Для окна рабочего стола — GTK4/WebKitGTK 6 или подходящий Flatpak runtime. Hyprland и `grim` нужны только для режима кино. Установка зависимостей — явная отдельная операция.
+
+```sh
+./start-sync.sh --check
+./start-sync.sh --preview       # Без BLE, не воспроизводит музыку
+cargo build --release --locked -p glowmote-proxy
+# После выбора поддерживаемого контроллера по точному имени:
+./start-sync.sh --device ISP-EXAMPLE
 ```
 
-Замените ISP-ABC123 на имя контроллера из сканера и запустите панель.
+Панель доступна на loopback 127.0.0.1:8815, локальный прокси — 127.0.0.1:8814. Не открывайте их в сеть. Для реального света необходимо явно выбрать имя совместимого контроллера. Поддерживается только проверенное семейство iDeal/LED Light; 200-LED музыкальный профиль пока фиксирован. Не всякая Bluetooth RGB-лента использует этот протокол. Если контроллер, количество светодиодов или характеристики питания неизвестны, сначала используйте предпросмотр. ACK не подтверждает физический цвет или яркость.
 
-```bash
-env RGB_LIGHT_DEVICE=ISP-ABC123 ./tools/sync/start.sh
-```
+Настройки и карты хранятся в `~/.local/share/rgb-light-0.2.24` (или `RGB_LIGHT_DATA_DIR`); для явного импорта своих файлов укажите абсолютный `RGB_LIGHT_LIBRARY_ROOT`. Чистая установка намеренно не содержит ни одной карты C. Подробности: [локальная синхронизация](tools/sync/README.md), [подготовка карт](tools/sync/NEURAL.md), [устройства](docs/devices.md).
 
-Для запуска из меню задайте RGB_LIGHT_DEVICE в окружении графического сеанса и выполните `bash tools/sync/desktop/install.sh`. При первом запуске Cargo соберёт прокси по Cargo.lock. Дополнительные зависимости нейросетевого анализа устанавливает tools/sync/neural.sh. [Инструкция по анализу](tools/sync/NEURAL.md).
-
-Для CachyOS и гирлянды ISP-ABC123 см. [запуск синхронизации с кино и музыкой](tools/sync/README.md) и [проверку музыкальных сцен](tools/sync/MUSIC-TESTS.md).
-
-One remote for all your LED lights. A Rust replacement for the pile of vendor apps that
-each control one brand of LED strip, targeting Windows, macOS, Linux and Android.
+Glowmote upstream aims to consolidate vendor remote controls. RGB Light currently extends the Linux local synchronization path; other platforms and hardware have not undergone the same music-mode validation.
 
 Supported today: iDeal LED / Winkison BLE controllers (`ISP-*`, `IDL-*`): power, solid color,
 brightness, the two-color scene effect, and DIY per-LED color and fill. See [docs/devices.md](docs/devices.md) for what's planned.
