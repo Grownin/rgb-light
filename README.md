@@ -1,178 +1,135 @@
-# RGB Light · Glowmote
+# RGB Light
 
-Проект основан на [Glowmote](https://github.com/KyleJamesWalker/glowmote) и распространяется с исходной лицензией MIT.
+**Music-reactive lighting for Linux • Свет, синхронизированный с музыкой и экраном**
 
-## RGB Light 0.2.24 · Linux beta
+RGB Light превращает локальную музыку в цветовые рисунки для совместимых Bluetooth-контроллеров. Музыкальная карта рассчитывается заранее для каждого трека: программа получает больше контекста, чем обычная реакция на громкость микрофона, и может учитывать ритм, партии, бас, вокал и переходы между частями. Интерфейс компактный, в терминальной стилистике.
 
-Компактная панель для музыки и экрана: «Музыка», «Настройки» и «Ещё». Тесты, карта комнаты и диагностика находятся в дополнительных разделах. Основа проекта — Glowmote (MIT). Музыкальный режим использует заранее подготовленные локальные карты C; дополнительные 6-дорожечные признаки опциональны. Личная библиотека, карты, журналы, калибровки и модели не входят в репозиторий.
+<p align="center"><img src="docs/images/music.png" alt="RGB Light: музыкальная панель, расчётный рисунок, уровни инструментов и синхронизация" width="620"></p>
 
-### Начало работы
+<p align="center"><em>Предпросмотр интерфейса на условных данных. Имитированный рисунок, без подключения BLE и без измерения физического света.</em></p>
 
-На Linux нужны Python 3, PipeWire с совместимостью PulseAudio (`parec`), Gio/PyGObject для Music CLI/MPRIS, Rust/Cargo, BlueZ и D-Bus. Для окна рабочего стола — GTK4/WebKitGTK 6 или подходящий Flatpak runtime. Hyprland и `grim` нужны только для режима кино. Установка зависимостей — явная отдельная операция.
+[Возможности](#возможности) · [Как работает](#как-работает) · [Установка](#установка) · [Карты музыки](#создание-карт) · [Настройка](#настройка) · [Совместимость](#совместимость) · [Разработка](#разработка)
+
+## Возможности
+
+- **Карты C**: заранее подготовленные события ритма, структуры и инструментальные признаки, с проверкой точного трека и позиции.
+- **Дополнительный анализ 6s**: шесть инструментальных групп, стерео и палитровые подсказки. Дополнительный анализ не заменяет исходную карту C.
+- **Управление светом**: яркость, мягкая реакция на удары, басовые волны, распределение цветов, зона комнаты и индивидуальная плавность трека.
+- **Расчёт против отправки**: панель различает рассчитанный кадр и переданный рисунок; оценка ACK не выдаётся за измерение видимого света.
+- **Интерфейс**: главные разделы «Музыка» и «Настройки», остальное в «Ещё». Калибровка, диагностика и тесты не запускают команды при открытии вкладки.
+- **Свет от экрана**: дополнительный режим для Hyprland. Поддержка зависит от локального окружения.
+
+<p align="center"><img src="docs/images/settings.png" alt="Настройки музыки и плавности" width="400"> <img src="docs/images/more.png" alt="Дополнительные разделы в меню Ещё" width="400"></p>
+
+## Как работает
+
+```mermaid
+flowchart TD
+    A[Локальные аудиофайлы] --> B[Офлайн-анализ: C + опционально 6s]
+    B --> C[Локальные карты и признаки]
+    P[Music CLI / MPRIS и монитор PipeWire] --> D[Проверка записи и позиции]
+    C --> D
+    D --> E[Рендер: цвет, яркость, зоны, реакции]
+    E --> F[Планировщик отправок и защищённые музыкальные события]
+    F --> G[Драйвер iDeal BLE]
+    G --> H[Совместимая лента]
+    G -. Подтверждение протокола .-> F
+    F -. Подготовка других протоколов .-> I[Слой возможностей и будущие драйверы]
+```
+
+Основной движок не придумывает новый кадр на каждый случайный звук: он использует музыкальную карту и актуальную подтверждённую позицию. Планировщик учитывает возможности передачи и при конфликте отдаёт приоритет исходным музыкальным событиям. При неизвестной или неоднозначной карте новые музыкальные команды не отправляются. Файлы анализа и исходные аудиофайлы не входят в репозиторий.
+
+## Установка
+
+Текущая сборка ориентирована на Linux (в частности Arch/CachyOS); другие платформы и контроллеры не прошли сопоставимую проверку музыкальной синхронизации.
+
+**Для обычного запуска:** Rust/Cargo, Python 3, BlueZ/D-Bus, PipeWire с совместимостью PulseAudio (`parec`), Gio/PyGObject для Music CLI/MPRIS. GTK4 и WebKitGTK 6 либо соответствующий Flatpak runtime нужны только для отдельного настольного окна. Hyprland/`grim` нужны только для кино. FFmpeg/ffprobe и нейросетевые зависимости устанавливаются отдельно для создания карт.
+
+Из корня скачанного/клонированного репозитория:
 
 ```sh
-./start-sync.sh --check
-./start-sync.sh --preview       # Без BLE, не воспроизводит музыку
+./start-sync.sh --check          # Только проверка каталога и зависимостей
+./start-sync.sh --preview        # Предпросмотр без Bluetooth
 cargo build --release --locked -p glowmote-proxy
-# После выбора поддерживаемого контроллера по точному имени:
+# После определения точного имени подтверждённо совместимого контроллера:
 ./start-sync.sh --device ISP-EXAMPLE
 ```
 
-Панель доступна на loopback 127.0.0.1:8815, локальный прокси — 127.0.0.1:8814. Не открывайте их в сеть. Для реального света необходимо явно выбрать имя совместимого контроллера. Поддерживается только проверенное семейство iDeal/LED Light; 200-LED музыкальный профиль пока фиксирован. Не всякая Bluetooth RGB-лента использует этот протокол. Если контроллер, количество светодиодов или характеристики питания неизвестны, сначала используйте предпросмотр. ACK не подтверждает физический цвет или яркость.
+`ISP-EXAMPLE` здесь placeholder, а не реальное имя устройства. Закрой приложение производителя перед подключением: некоторые контроллеры принимают только одну связь. Определить кандидата поддерживаемого семейства можно, явно запустив `cargo run --locked -p glowmote -- scan`. Не отправляй неизвестным устройствам пробные команды. При реальном запуске панель открывается на `http://127.0.0.1:8815`, локальный прокси на `127.0.0.1:8814`. Не пробрасывай эти порты в сеть. Предпросмотр не подключается к ленте.
 
-Настройки и карты хранятся в `~/.local/share/rgb-light-0.2.24` (или `RGB_LIGHT_DATA_DIR`); для явного импорта своих файлов укажите абсолютный `RGB_LIGHT_LIBRARY_ROOT`. Чистая установка намеренно не содержит ни одной карты C. Подробности: [локальная синхронизация](tools/sync/README.md), [подготовка карт](tools/sync/NEURAL.md), [устройства](docs/devices.md).
-
-Glowmote upstream aims to consolidate vendor remote controls. RGB Light currently extends the Linux local synchronization path; other platforms and hardware have not undergone the same music-mode validation.
-
-Supported today: iDeal LED / Winkison BLE controllers (`ISP-*`, `IDL-*`): power, solid color,
-brightness, the two-color scene effect, and DIY per-LED color and fill. See [docs/devices.md](docs/devices.md) for what's planned.
-
-## Usage
-
-Close the vendor app first; these controllers accept one connection at a time.
+Для меню приложений можно явно установить ярлык:
 
 ```sh
-cargo run -p glowmote -- scan
-cargo run -p glowmote -- on
-cargo run -p glowmote -- color ff0000 --brightness 50
-cargo run -p glowmote -- --device ISP-50542B off
+export RGB_LIGHT_DEVICE='точное имя проверенного контроллера'
+bash tools/sync/desktop/install.sh
 ```
 
-Each command above opens its own connection, and the lights blink 3 times on every connection.
-`shell` connects once and reads commands from stdin, one per line, typed or piped:
+Перед запуском из меню `RGB_LIGHT_DEVICE` должен быть доступен в окружении графического сеанса. Для первого запуска проще воспользоваться терминалом.
+
+## Создание карт
+
+Чистый профиль не содержит готовых карт. Укажи собственную библиотеку и отдельную папку результатов; оригинальные записи не изменяются:
 
 ```sh
-cargo run -p glowmote -- shell
-printf 'on\ncolor 00ff00\nquit\n' | cargo run -p glowmote -- shell
+export RGB_LIGHT_LIBRARY_ROOT="$HOME/Music"
+export RGB_LIGHT_DATA_DIR="$HOME/.local/share/rgb-light-0.2.24"
 ```
 
-DIY commands mirror the vendor app's DIY page: enter DIY mode, then paint.
+Генератор принимает явно выбранный файл или каталог внутри этой библиотеки. Для нейросетевого анализа сначала подготовь отдельное Python-окружение по [инструкции установки](MAP-ANALYSIS.md#пример-установки-в-отдельное-окружение-явная-команда) и явно получи проверяемые веса:
 
 ```sh
-printf 'diy\nfill 00ff00\npixel 0 ff0000\npixel 179 ff0000 -b 80\nquit\n' | cargo run -p glowmote -- shell
+python3 -B tools/sync/setup_map_models.py --check --stage all
+python3 -B tools/sync/setup_map_models.py --download --stage all
 ```
 
-`scene ff3b30 34c759 --speed 60` plays the two-color effect. `pixel` and `fill` default to 50% brightness and a 180-LED strip (`--leds`).
-
-`music 2 ramp` streams a fixed level pattern (`quiet`, `loud`, `ramp`, `beat`) to music effect 2 for
-6 seconds (`--secs`), to see how an effect reacts without a microphone. `music-stop` restores the
-previous mode.
-
-On macOS the first run asks for Bluetooth permission for your terminal.
-
-## Desktop app
-
-A [Tauri 2](https://v2.tauri.app/) app with scan, connect, power, color and effects, moods (Candle,
-Flicker), multi-color scenes, DIY painting with saved designs, music mode, timers and white
-balance. Effects predicted from the firmware but not yet captured are marked in the UI. It holds
-one connection while open.
+Загружаются только веса моделей по официальным URL; не музыка. Подготовка карт после этого работает офлайн. Проверка без записи/обработки:
 
 ```sh
-cargo run -p glowmote-app
+"$RGB_LIGHT_DATA_DIR/analysis-venv/bin/python" tools/sync/map_generate.py \
+  --check --stage all \
+  --demucs-dir "$RGB_LIGHT_DATA_DIR/models/demucs" \
+  --aio-dir "$RGB_LIGHT_DATA_DIR/models/aio" \
+  "$RGB_LIGHT_LIBRARY_ROOT/your-album"
 ```
 
-For a bundled app, install the CLI (`cargo install tauri-cli --version "^2" --locked`) and run
-`cargo tauri build` in `crates/glowmote-app`.
+После проверки замените `--check` на `--run`, чтобы запустить выбранные этапы. `--stage b`, `--stage c`, `--stage 6s` и `--stage all` позволяют выбрать объём. Уже готовые валидные данные C используются повторно; дополнительные признаки 6s сохраняются отдельно. Не требуется начинать всю библиотеку с нуля. Процесс нейросетевого анализа ресурсоёмкий, время зависит от длительности, устройства и моделей. Используй только локальные аудиозаписи, к которым у тебя есть доступ.
 
-## HTTP proxy
+Поддерживаемые исходники: FLAC, MP3, Opus, APE, mono/stereo 8–192 kHz, длительность 0,5–1200 секунд. Длинные записи пока требуют отдельного анализатора. Реальные C и 6s проверены на искусственном 12-секундном сигнале, а не на чужой библиотеке; повторный запуск сохранил готовые карты.
 
-`glowmote-proxy` holds one connection and shares it over HTTP: open the desktop app's UI in any
-browser, or script the lights with `curl`.
+Подробности окружения, офлайн-весов и ограничений: [создание карт](MAP-ANALYSIS.md).
 
-```sh
-cargo run -p glowmote-proxy -- --device ISP-50542B   # then browse to http://127.0.0.1:8484
-curl -H 'content-type: application/json' -d '{"rgb":"ff0000","brightness":50}' http://127.0.0.1:8484/api/color
-```
+## Настройка
 
-`--device` connects on start to the light whose name starts with it; without it, scan and
-connect from the UI or the API. `--scan-secs` sets the scan time (default 5).
+1. Сначала убедись, что профиль содержит готовую карту C нужной версии трека. При автоматическом выборе нужен источник MPRIS `music_cli`; другие имена плееров пока не подхватываются автоматически. При ручном выборе C укажи карту именно той записи, которую слушаешь.
+2. Включи воспроизведение в своём плеере и в RGB Light выбери **Музыка → Пуск · Музыка**. В панели должна появиться подтверждённая карта и позиция. При несовпадении программа не должна выдавать новые музыкальные кадры.
+3. В настройках начни с мягкого ритма и небольшой яркости, подходящей проверенному устройству. Физическая яркость, режим включения и световые вспышки аппаратно не гарантируются программным пределом.
+4. Плавность можно подстроить для конкретного трека и сбросить к исходному значению. Сохраняй удобные пресеты. Экспериментальные параметры меняй после остановки синхронизации; новые режимы выключены в свежем профиле, пока пользователь их сам не разрешит.
+5. **Ещё** открывает карту комнаты, таймлайн, диагностику, тесты, A/B, кино и ручное управление (зависит от режима запуска). Проверка источника в диагностике не запускает музыку и не отправляет BLE. Калибровка и физические тесты выполняются только по явному действию пользователя.
 
-**`--listen 0.0.0.0:8484` lets anyone on your network control the lights. There is no
-authentication.** The default, `127.0.0.1:8484`, accepts this machine only.
+Данные профиля находятся вне проекта: `RGB_LIGHT_DATA_DIR` (по умолчанию `$XDG_DATA_HOME/rgb-light-0.2.24` или `~/.local/share/rgb-light-0.2.24`). Карты, локальные пресеты, журналы и калибровки не отправляются на GitHub.
 
-Every `POST` takes a JSON body (`{}` when there are no arguments) and needs
-`Content-Type: application/json`. Responses are `{"ok": value}`, or `{"error": "..."}` with a 4xx
-or 5xx status: 400 bad argument, 404 unknown light or command, 409 not connected, 502 the light
-failed or did not acknowledge.
+## Совместимость
 
-| Endpoint | Body | `ok` |
-|---|---|---|
-| `GET` or `POST /api/status` | (`{}` for `POST`) | connected light's name, or `null` |
-| `POST /api/scan_lights` | `{}` | light names |
-| `POST /api/connect` | `{"name"}` | `null` |
-| `POST /api/disconnect` | `{}` | `null` |
-| `POST /api/info` | `{}` | `{"name", "model", "firmware": [v0, v1]}` (`model` is `null` where it cannot be read) |
-| `POST /api/power` | `{"on"}` | acknowledged tag |
-| `POST /api/color` | `{"rgb", "brightness"}` | acknowledged tag |
-| `POST /api/scene` | `{"first", "second", "speed", "brightness", "reverse"}` | `null` |
-| `POST /api/diy` | `{"on", "keep"}` (`keep` optional: leave the drawing showing) | `null` |
-| `POST /api/diy_pixel` | `{"index", "leds", "rgb", "brightness"}` | acknowledged tag |
-| `POST /api/diy_fill` | `{"leds", "rgb", "brightness"}` | acknowledged tag |
-| `POST /api/diy_upload` | `{"pixels"}`: one color per LED from LED 0 | `null` |
-| `POST /api/diy_animate` | `{"pixels", "mode", "speeds"}`: mode 0 flash, 1 breathe, 2 static; a speed (1-100) per LED | `null` |
-| `POST /api/effect` | `{"mode", "first", "second", "speed", "brightness", "reverse"}`: color effect 0-9 | acknowledged tag |
-| `POST /api/scene_effect` | `{"effect", "colors", "speed", "brightness", "reverse"}`: effect 0-11, 1-7 colors | `null` |
-| `POST /api/timers` | `{"now": {"weekday", "hour", "minute", "second"}, "on", "off"}`: each timer `{"hour", "minute", "days"}` or `null`; `days` bit 0 is Monday | acknowledged tag |
-| `POST /api/music` | `{"on", "effect", "sensitivity"}`: the light's own microphone | `null` |
-| `POST /api/music_level` | `{"effect", "level"}`: one level, 1-100; send about every 120 ms | `null` |
-| `POST /api/music_stop` | `{}` | `null` |
-
-Colors are `RRGGBB` hex, with or without `#`; brightness and speed are 0-100. In a browser, music
-from the microphone works only on `localhost` or over HTTPS. Commands from all
-clients run one at a time in arrival order, so send DIY pixels sequentially to keep their order.
-
-
-### Actions
-
-`--actions file.json` loads named sequences that anything able to send an HTTP request can
-trigger: a motion sensor, a button, a script. See `crates/glowmote-proxy/actions.example.json`.
-
-```sh
-cargo run -p glowmote-proxy -- --device ISP-50542B --actions crates/glowmote-proxy/actions.example.json
-curl -H 'content-type: application/json' -d '{}' http://127.0.0.1:8484/api/action/scare
-```
-
-Steps are `power`, `color` (`rgb`, `brightness`), `scene` (`first`, `second`, `speed`,
-`brightness`, `reverse`), `wait_ms` and `repeat` (`times`, `steps`); the file is checked at
-startup. An action runs in the background; triggering another stops it, and
-`POST /api/action_stop` stops it outright. `GET /api/actions` lists the names.
-
-## Android
-
-The app builds for Android 8.0 (API 26) and later, with Bluetooth through
-[blec](https://github.com/MnlPhlp/tauri-plugin-blec) instead of btleplug. It has the desktop
-app's commands. Light info shows firmware versions but no model string: the model is a GATT
-descriptor, and blec cannot read descriptors on Android. Music listens with the phone's
-microphone through the web view, after an Android permission prompt. The app is fixed to portrait.
-
-The first scan asks for the Nearby devices permission (`BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`). If
-it was denied before, scanning opens the app's settings page instead; allow Nearby devices there.
-
-```sh
-source tools/android-env.sh   # Android SDK and NDK in ~/Library/Android/sdk, JDK 17
-cd crates/glowmote-app && cargo tauri android build --debug --apk --target aarch64
-adb install -r gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
-```
-
-## Layout
-
-| Path | Contents |
+| Устройство / протокол | Статус |
 |---|---|
-| `crates/glowmote-core` | Protocol encoders, pure bytes, no I/O. Tests use captured packets. |
-| `crates/glowmote-ble` | BLE transport via [btleplug](https://github.com/deviceplug/btleplug), or blec on Android: scanning and a connection that stays open across commands. |
-| `crates/glowmote-control` | `Controller`: the shared light connection and the command set the app and proxy expose. The default `ble` feature supplies the btleplug/blec radio. Build with `default-features = false` and implement `Radio` and `Link` to use another stack, such as NimBLE on an ESP32. |
-| `crates/glowmote-app` | Tauri 2 desktop app; the UI is plain HTML/JS in `ui/`, no npm. |
-| `crates/glowmote-audio` | Microphone loudness via [cpal](https://github.com/RustAudio/cpal), for music mode on desktop. |
-| `crates/glowmote-proxy` | `glowmote-proxy` binary: the commands over HTTP, plus the app's UI for browsers. |
-| `crates/glowmote-cli` | `glowmote` binary: one-shot commands, `shell` and `probe`. |
-| `docs/protocols/` | One file per protocol: GATT layout, encryption, confirmed commands. |
-| `docs/captures/` | Decoded vendor-app captures backing the confirmed commands. |
-| `tools/capture.sh` | Pulls the phone's snoop log over adb and decodes it into `docs/captures/`. |
-| `tools/summarize_capture.py` | Lists a decoded capture's commands by tag: confirmed, predicted from firmware, or new. |
-| `tools/parse_snoop.py` | Decodes an Android `btsnoop_hci.log` into ATT writes and notifications. |
-| `tools/ufw_tool.py` | Lists and decrypts JieLi `.ufw` firmware update images. |
+| iDeal LED / Winkison (`ISP-*`, `IDL-*`) | Реально проверенный существующий протокол. Музыкальный пространственный профиль сейчас рассчитан на 200 LED; другие длины и аппаратные ревизии не считаются проверенными только по имени. |
+| Triones / LEDBLE / LEDBlue / QHM / Dream | Изучение протоколов и основа отдельного BLE-драйвера. Простые аналоговые RGB-ленты не могут показывать независимые цветовые участки. |
+| iPixel Color | Изучение возможностей матричных устройств; нужен отдельный адаптер геометрии и передачи. |
+| Другие семейства, Govee, Yeelight, Tuya | Пока не поддерживаются как универсальные Bluetooth-устройства; часть моделей использует другие протоколы или Wi-Fi. |
 
-## Safety
+Разрабатываемый нейтральный слой возможностей и подтверждений проверяет геометрию и способность устройства отображать кадр. Он **ещё не подключён к рабочему BLE-рендереру**. Неизвестный протокол не получает случайные команды. ГАТТ-ответ, ответ протокола и реальная видимая реакция — разные вещи. Подробнее: [план BLE-совместимости](docs/ble-capability-roadmap.md), [устройства](docs/devices.md).
 
-Some controllers can be bricked by unexpected bytes. The encoders only emit byte patterns
-captured from the vendor apps; each protocol doc lists what is confirmed and what is not.
+Для исследования использованы [BlueZ GATT API](https://github.com/bluez/bluez/blob/master/doc/org.bluez.GattCharacteristic.rst), [idealLED](https://github.com/8none1/idealLED), [led-ble](https://github.com/Bluetooth-Devices/led-ble) и [pypixelcolor](https://github.com/lucagoc/pypixelcolor). Это ссылки на описание семейства, не гарантия поддержки конкретного устройства.
+
+## Разработка
+
+```sh
+cargo test --locked -p glowmote-core -p glowmote-control -p glowmote-ble -p glowmote-proxy
+(cd tools/sync && node --test test*.cjs)
+```
+
+Для Python-тестов используйте отдельный пустой профиль; тесты анализа могут требовать дополнительных локальных зависимостей. Не запускайте физические пробы и обработку всей библиотеки автоматически. Ветки подготовки разделены, проверенная версия остаётся доступна. Личные данные, бинарники, веса, диагностические файлы и исходные треки не хранятся в репозитории.
+
+## Лицензия и благодарности
+
+RGB Light основан на [Glowmote](https://github.com/KyleJamesWalker/glowmote), сохраняет исходную лицензию [MIT](LICENSE). Протокольные и нейросетевые зависимости имеют собственные лицензии. RGB Light не является официальным приложением производителей светодиодных контроллеров.

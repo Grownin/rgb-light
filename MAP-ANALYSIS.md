@@ -13,6 +13,40 @@
 
 Нужны Linux, Python 3.11, FFmpeg/ffprobe. Для B достаточно системного Python. Для C/6s выберите отдельное Python-окружение с PyTorch, NumPy, SciPy, soundfile, librosa, demucs-infer 4.4.0, all-in-one-infer 3.1.0 и adtof-pytorch 0.1.0. Никакое из них не устанавливается этой командой; получите необходимые пакеты и веса из их официальных источников самостоятельно, учитывая лицензию (в частности условия All-In-One). Версия PyTorch/драйвера зависит от CPU/GPU. Для пинованной проверки использованы torch 2.8, numpy 2.2.6, scipy 1.17.1, librosa 0.11 и soundfile 0.14.0.
 
+### Пример установки в отдельное окружение (явная команда)
+
+Следующие команды **загружают** зависимости; они не выполняются автоматически во время работы RGB Light. Проверенный локальный набор версий указан выше. Сначала установите Python 3.11, FFmpeg/ffprobe и git своим пакетным менеджером.
+
+```bash
+export RGB_LIGHT_DATA_DIR="$HOME/.local/share/rgb-light-0.2.24"
+mkdir -p "$RGB_LIGHT_DATA_DIR"
+python3.11 -m venv "$RGB_LIGHT_DATA_DIR/analysis-venv"
+ANALYSIS_PYTHON="$RGB_LIGHT_DATA_DIR/analysis-venv/bin/python"
+# Пример CPU; для CUDA выберите подходящий официальный индекс PyTorch 2.8.
+"$ANALYSIS_PYTHON" -m pip install torch==2.8.0 \
+  --index-url https://download.pytorch.org/whl/cpu
+"$ANALYSIS_PYTHON" -m pip install 'numpy==2.2.6' 'scipy==1.17.1' \
+  'librosa==0.11.0' 'soundfile==0.14.0' 'demucs-infer==4.4.0' \
+  'all-in-one-infer @ git+https://github.com/openmirlab/all-in-one-infer.git@c83bc00800fe5e6edf568ace427fd35587d7d567' \
+  'adtof-pytorch @ git+https://github.com/xavriley/ADTOF-pytorch.git@85c192e78f716ea0b111cc8a5ee4a6a3a4f8a9'
+"$ANALYSIS_PYTHON" -m pip check
+```
+
+[Таблица версий PyTorch](https://pytorch.org/get-started/previous-versions/), [Demucs-infer 4.4.0](https://pypi.org/project/demucs-infer/4.4.0/), [All-In-One](https://github.com/openmirlab/all-in-one-infer), [ADTOF PyTorch](https://github.com/xavriley/ADTOF-pytorch). Эти команды описывают воспроизводимую конфигурацию по существующему проверенному окружению; полную установку из Интернета с нуля в текущей разработке не выполняли. Проверьте лицензии и условия моделей перед использованием, включая назначение и ограничения All-In-One.
+
+### Получение проверяемых весов
+
+Отдельная команда установки моделей загружает только десять точно указанных файлов из официального CDN Demucs и репозитория авторов All-In-One. ADTOF входит в отдельно установленный пакет. Проверка не использует Интернет, создание карт также работает офлайн после подготовки:
+
+```bash
+python3 -B tools/sync/setup_map_models.py --check --stage all
+# Явно разрешённый шаг загрузки моделей (не треков):
+python3 -B tools/sync/setup_map_models.py --download --stage all
+python3 -B tools/sync/setup_map_models.py --check --stage all
+```
+
+Папки по умолчанию: `$RGB_LIGHT_DATA_DIR/models/demucs` и `$RGB_LIGHT_DATA_DIR/models/aio`. `--root /absolute/model-dir` выбирает другой каталог. При несовпадающей контрольной сумме файл не публикуется, существующий файл не перезаписывается. `--stage c` или `--stage 6s` загружает только нужный набор. Источники: [официальный список весов Demucs](https://github.com/facebookresearch/demucs/blob/main/demucs/remote/files.txt), [размещение весов](https://github.com/facebookresearch/demucs/blob/main/demucs/pretrained.py), [версия Harmonix](https://huggingface.co/taejunkim/allinone/tree/c21acf7d850e75ec978fbcc04f70da3b06d96139). Сам загрузчик в этой разработке проверялся на синтетических байтах, не выполнял внешнюю загрузку.
+
 Укажите локальные каталоги моделей: `--demucs-dir` (четырёхдорожечная 955717e8-8726e21a.th, шестидорожечная 5c90dfd2-34c22ccb.th), `--aio-dir` (все восемь harmonix-fold*.pth). Вес ADTOF проверяется внутри установленного пакета. Полные SHA-256 перечислены в `tools/sync/map_models.py`; несовпадающий файл не используется и не заменяется автоматически.
 
 ## Проверка и запуск
@@ -52,3 +86,7 @@ ANALYSIS_PYTHON=/absolute/analysis-venv/bin/python
 ### Проверка разработки
 
 Изолированный образец: 12 секунд искусственного стереошума 44,1 кГц, CPU, без воспроизведения. Preflight подтвердил SHA всех 11 файлов; C прошла исходную четырёхдорожечную обработку, AIO и ADTOF mix/drums за 18,74 с. 6s также прошла валидацию и была прочитана текущим `PrimaryCueView` со статусом ready (размер 101139 байт); отдельное время 6s не измерялось. Повторный `--run --stage all` сохранил точные имена, размеры и mtime существующих карт, без нового прогона модели. Пять автоматических тестов без ML-моделей проверяют сухой запуск, B/resume, конфликт UID, повреждённую карту, watchdog и запрет записи через символьную ссылку. Команда: `cd tools/sync && python -B -m unittest -q test_map_generate`.
+
+### Проверено при подготовке ветки
+
+На искусственном 12-секундном stereo сигнале без музыки успешно прошли B, C, light и 6s (C на CPU около 18,74 с, это короткий синтетический пример, не оценка часовой библиотеки). Все 11 локальных хешей весов совпали. 6s читается текущим PrimaryCueView. Второй проход сохранил размеры и время изменения всех готовых карт без запуска моделей. Проверки генератора и загрузчика используют синтетические данные, без записи или воспроизведения пользовательской музыки.
