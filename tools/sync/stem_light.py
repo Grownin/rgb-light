@@ -27,7 +27,7 @@ def build(uid,folder):
     import numpy as np
     n=(int(uid.split('-')[1])+159)//160
     def rms(name):
-        raw=subprocess.check_output(['ffmpeg','-nostdin','-v','error','-i',str(folder/(name+'.wav')),
+        raw=subprocess.check_output(['ffmpeg','-nostdin','-v','error','-protocol_whitelist','file','-i',str(folder/(name+'.wav')),
             '-ac','1','-ar','8000','-f','f32le','-'])
         x=np.frombuffer(raw,dtype='<f4')
         if abs(len(x)-n*160)>1600 or not np.isfinite(x).all():

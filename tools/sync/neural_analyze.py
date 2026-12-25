@@ -131,8 +131,8 @@ def analyze(index,args):
 
 
 def process(name,path,args,uid=None):
-    if path.suffix.lower()!='.flac':
-        raise ValueError('Ожидается FLAC')
+    if path.suffix.lower() not in ('.flac','.mp3','.opus','.ape'):
+        raise ValueError('Поддерживается FLAC, MP3, Opus или APE')
     start=time.monotonic()
     if uid is None:
         uid,pcm=decode(path)
