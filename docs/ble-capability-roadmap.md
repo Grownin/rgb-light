@@ -1,0 +1,33 @@
+# BLE controller support: architecture preparation
+
+## Current scope and constraints
+
+The 0.2.24 clean release uses the iDeal-specific encoder in `glowmote-core::ideal`. `glowmote-control::Link` directly accepts iDeal packet types; `glowmote-ble::Light` handles that vendor's GATT characteristics, pacing and acknowledgements, and Python's music renderer and room overlays assume a 200-LED strip. Merely changing the advertised name or UUID would therefore not add another protocol. The goal is to keep the original verified iDeal path intact while moving device-specific decisions out of the music renderer. No other hardware is claimed tested yet.
+
+The foundation in `glowmote-core/src/capabilities.rs` and `glowmote-control/src/capability_driver.rs` is intentionally **not wired into the existing live controller**. It contains tested protocol-neutral capability checks and a mocked driver boundary, not a universal BLE driver. Unknown or advertisement-only devices cannot be written by this API. A generic addressable strip must match its configured pixel count exactly; matrix geometry has its own future adapter. Uniform strips reject spatial frames by default. An explicitly chosen uniform fallback picks an existing dominant color and marks it as degraded. Brightness must be supported; no implicit full-power write or fabricated receipt.
+
+## Candidate protocol families (research, not support claims)
+
+| Family | What the primary project describes | Initial priority |
+|---|---|---|
+| Existing iDeal/Ideal LED | The reference integration differentiates TYPE1 and TYPE2 with advertised type and firmware; controllers with the same name/model can differ. Treat the existing known driver as a separate exact protocol and investigate other revisions without speculative writes. | First, preserve the current working path; add read-only identification and capability reporting. |
+| Generic BLE RGB controllers (Triones, LEDBLE, LEDBlue, QHM, Dream; model-specific) | The led-ble project groups a family of generic lamps/controllers and explicitly excludes unrelated protocols. Start with whole-strip power, RGB and brightness; validate addressable features only when a tested actual controller provides them. | First new family; uniform effects only until measured. |
+| iPixel Color | The reference library provides matrix-oriented image/text/settings operations. A separate matrix adapter, geometry, transfer cost and application receipt verification are needed. | Later addressable/matrix support, not a substitute for every strip. |
+| Govee, Yeelight, Tuya, other vendors | Distinct models/protocols and some Wi-Fi-only devices. No fallback to iDeal bytes or generic scan-name guesses. | Individual drivers and separate validation. |
+
+Primary references consulted 2026-12-26:
+- [BlueZ GATT characteristic API](https://github.com/bluez/bluez/blob/master/doc/org.bluez.GattCharacteristic.rst) distinguishes write-with-response, write-without-response, indications, notifications and negotiated transfer size. A successful GATT write alone does not demonstrate application-level LED acknowledgement or optical output.
+- [iDeal LED reference integration](https://github.com/8none1/idealLED), including device-type discussion for hardware revisions. This is a reverse-engineered reference, not a certification of RGB Light.
+- [Bluetooth-Devices led-ble](https://github.com/Bluetooth-Devices/led-ble/blob/main/README.md) defines the generic family boundaries.
+- [pypixelcolor](https://github.com/lucagoc/pypixelcolor) documents the iPixel matrix library and its MIT license. No source code from these projects has been copied into this foundation.
+
+## Proposed layers and acceptance
+
+1. **Discovery / identification**: enumerate nearby devices only on user request; show advertisement identity, known services and manufacturer-data hints. A prefix alone is not enough. Verify driver-compatible characteristic properties and, where documented, read-only model information before enabling output. Unknown or ambiguous match: display as unsupported, no trial commands. Keep private addresses/settings in the local profile, never in source control.
+2. **Driver API**: each driver advertises protocol family, identification evidence, supported power/brightness/solid-frame/pixel/native capabilities and geometry. The pure frame planner rejects unsupported or mismatched output. Existing raw iDeal `Link` stays as the compatibility implementation until golden byte fixtures and the full mapped-renderer bank prove equality. Do not mix two protocol command encodings on one link.
+3. **Transfer scheduler**: a device profile owns its negotiated packet limit, method, measured entry/return time, write pacing and connection epoch. Application ACK, GATT write response and unconfirmed write are represented separately. Only a vendor ACK correlated to the same device, connection and request may feed existing application-ACK timing estimates. No timing history copied between devices or inferred from a different driver's profile; no automatic retry after an uncertain response. No claim of optical proof.
+4. **Renderer/layout**: remove the hardcoded music strip count only in a separate increment. Use verified or explicitly configured position/count; map room zones proportionally, with manual physical boundaries. A uniform-only device supports color and brightness changes, but not real spatial patterns. The user can choose a conservative documented uniform fallback. Matrix support needs a distinct orientation/layout mapping. Use model-specific electrical/power limits; do not infer safe brightness from BLE availability.
+5. **Verification**: pure capability tests and golden protocol fixture tests first. Fake drivers exercise unknown-device rejection, incorrect lengths, consent for degradation, session mismatch and no false application ACK. Test supported drivers only with a user-authorized physical device, low explicitly chosen brightness and verified device identity. Measure actual scan/reconnect/transfer timing and run musical regression to preserve the original C events. Add supported-model documentation only when demonstrated.
+6. **First implementation milestones**: expose a read-only capability endpoint and descriptor registry; isolate the existing iDeal adapter without semantic changes; implement one documented generic RGB adapter with mock GATT fixtures; add explicit selection and geometry; then gather physical validation on a matching controller. Other per-vendor protocols remain isolated plugins/adapters.
+
+No hardware was connected, scanned, or written during this preparation. The release branch remains unchanged.
